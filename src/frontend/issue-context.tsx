@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import ForgeReconciler, { Button, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { ChangeEvaluation } from '../core/types';
 import { ControlList, formatLocal, gapSentence, NotEnabledNote, STATUS_STYLE, VerdictLozenge, verdictCounts } from './components/controls';
+import { approvalHint } from '../shared/onboarding';
 import { useChangeEvidence } from './components/use-change-evidence';
 
 const Compact = ({ evaluation, timeZone, onRefresh }: { evaluation: ChangeEvaluation; timeZone?: string; onRefresh: () => void }) => {
@@ -14,6 +15,7 @@ const Compact = ({ evaluation, timeZone, onRefresh }: { evaluation: ChangeEvalua
   const { applicable, passed, failed, warned } = verdictCounts(evaluation);
   const ready = evaluation.verdict === 'AUDIT_READY';
   const gaps = evaluation.controls.filter((c) => c.status === 'FAIL' || c.status === 'WARN');
+  const hint = approvalHint(evaluation.approval);
   return (
     <Stack space="space.150">
       <Inline space="space.100" alignBlock="center" shouldWrap>
@@ -33,6 +35,11 @@ const Compact = ({ evaluation, timeZone, onRefresh }: { evaluation: ChangeEvalua
             </Inline>
           ))}
         </Stack>
+      )}
+      {hint && (
+        <Text size="small" color="color.text.subtle">
+          {hint}
+        </Text>
       )}
       {expanded && <ControlList controls={evaluation.controls} />}
       <Inline space="space.100" alignBlock="center">

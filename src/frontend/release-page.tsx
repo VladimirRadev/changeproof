@@ -39,6 +39,7 @@ import { makeInvoke } from '@forge/bridge';
 import { CONTROL_IDS, type ChangeEvaluation, type ControlId, type ControlStatus } from '../core/types';
 import type { ProjectVersion } from '../jira/project';
 import { createLatestGuard } from '../shared/latest';
+import { emptyReleaseHint, NO_VERSIONS_HINT } from '../shared/onboarding';
 import type { DriftView, ExportView, ReleaseDefs, ReleaseView } from '../shared/release-contract';
 import type { SealMeta } from '../storage/seal-store';
 import { ENABLE_HOW, formatLocal, StatusLozenge, STATUS_STYLE, VerdictLozenge } from './components/controls';
@@ -546,8 +547,8 @@ const App = () => {
       </Stack>
 
       {versions && versions.length === 0 && (
-        <SectionMessage appearance="information" title="This project has no versions">
-          <Text>Create a version in Jira (Releases) and set it as the fix version of the work items it ships.</Text>
+        <SectionMessage appearance="information" title="This project has no versions yet">
+          <Text>{NO_VERSIONS_HINT}</Text>
         </SectionMessage>
       )}
       {error && (
@@ -590,6 +591,20 @@ const App = () => {
               </Text>
             </SectionMessage>
           )}
+          {(() => {
+            const hint = emptyReleaseHint(view.version.name, view.release.total, view.hiddenCount ?? 0);
+            return hint ? (
+              <SectionMessage appearance="information" title={hint.title}>
+                <List type="ordered">
+                  {hint.steps.map((step) => (
+                    <ListItem key={step}>
+                      <Text>{step}</Text>
+                    </ListItem>
+                  ))}
+                </List>
+              </SectionMessage>
+            ) : null;
+          })()}
           <Summary view={view} />
           <Inline space="space.100" alignBlock="center" shouldWrap>
             <Button appearance="primary" onClick={seal} isDisabled={!view.canSeal || busy !== null || loading}>
