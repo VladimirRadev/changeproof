@@ -1,0 +1,69 @@
+/**
+ * JiraApi over Forge: every call runs as the viewing user (`api.asUser()`), so Jira
+ * applies that user's permissions. Paths are built with `route` so parameters are
+ * escaped and `forge lint` can check the scopes of each endpoint.
+ */
+import api, { route, type APIResponse } from '@forge/api';
+import { JiraApiError, type JiraApi } from './api';
+import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawSearchPage, RawStatus, RawVersion } from './raw-types';
+
+async function readJson<T>(response: APIResponse, operation: string): Promise<T> {
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).slice(0, 300);
+    throw new JiraApiError(response.status, operation, detail);
+  }
+  return (await response.json()) as T;
+}
+
+const JSON_HEADERS = { Accept: 'application/json' };
+
+export function createForgeJiraApi(): JiraApi {
+  const jira = api.asUser();
+  return {
+    async getIssue(key, fields) {
+      const response = await jira.requestJira(route`/rest/api/3/issue/${key}?fields=${fields.join(',')}`, {
+        headers: JSON_HEADERS
+      });
+      return readJson<RawIssue>(response, `issue ${key}`);
+    },
+    async getChangelogPage(key, startAt, maxResults) {
+      const response = await jira.requestJira(
+        route`/rest/api/3/issue/${key}/changelog?startAt=${startAt}&maxResults=${maxResults}`,
+        { headers: JSON_HEADERS }
+      );
+      return readJson<RawChangelogPage>(response, `changelog ${key}`);
+    },
+    async getCommentPage(key, startAt, maxResults) {
+      const response = await jira.requestJira(
+        route`/rest/api/3/issue/${key}/comment?startAt=${startAt}&maxResults=${maxResults}&orderBy=created`,
+        { headers: JSON_HEADERS }
+      );
+      return readJson<RawCommentPage>(response, `comments ${key}`);
+    },
+    async getRemoteLinks(key) {
+      const response = await jira.requestJira(route`/rest/api/3/issue/${key}/remotelink`, { headers: JSON_HEADERS });
+      return readJson<RawRemoteLink[]>(response, `remote links ${key}`);
+    },
+    async getVersion(id) {
+      const response = await jira.requestJira(route`/rest/api/3/version/${id}`, { headers: JSON_HEADERS });
+      return readJson<RawVersion>(response, `version ${id}`);
+    },
+    async getStatuses() {
+      const response = await jira.requestJira(route`/rest/api/3/status`, { headers: JSON_HEADERS });
+      return readJson<RawStatus[]>(response, 'statuses');
+    },
+    async searchJql(request) {
+      const response = await jira.requestJira(route`/rest/api/3/search/jql`, {
+        method: 'POST',
+        headers: { ...JSON_HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jql: request.jql,
+          fields: request.fields,
+          maxResults: request.maxResults,
+          ...(request.nextPageToken ? { nextPageToken: request.nextPageToken } : {})
+        })
+      });
+      return readJson<RawSearchPage>(response, 'JQL search');
+    }
+  };
+}
