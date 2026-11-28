@@ -1,0 +1,52 @@
+{
+  "startAt": 0,
+  "maxResults": 100,
+  "total": 1,
+  "comments": [
+    {
+      "self": "https://changeproof-test.atlassian.net/rest/api/3/issue/10000/comment/10000",
+      "id": "10000",
+      "author": {
+        "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+        "accountId": "557058:00000001-test-4000-8000-account00000",
+        "displayName": "Vladimir Radev",
+        "active": true,
+        "accountType": "atlassian"
+      },
+      "body": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Approved for release 1.0"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Risk accepted."
+              }
+            ]
+          }
+        ]
+      },
+      "updateAuthor": {
+        "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+        "accountId": "557058:00000001-test-4000-8000-account00000",
+        "displayName": "Vladimir Radev",
+        "active": true,
+        "accountType": "atlassian"
+      },
+      "created": "2026-11-28T13:11:34.688+0200",
+      "updated": "2026-11-28T13:11:34.688+0200",
+      "jsdPublic": true
+    }
+  ]
+}

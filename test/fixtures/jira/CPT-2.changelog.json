@@ -1,0 +1,62 @@
+{
+  "self": "https://changeproof-test.atlassian.net/rest/api/3/issue/CPT-2/changelog?maxResults=100&startAt=0",
+  "maxResults": 100,
+  "startAt": 0,
+  "total": 2,
+  "isLast": true,
+  "values": [
+    {
+      "id": "10005",
+      "author": {
+        "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+        "accountId": "557058:00000001-test-4000-8000-account00000",
+        "displayName": "Vladimir Radev",
+        "active": true,
+        "accountType": "atlassian"
+      },
+      "created": "2026-11-28T13:11:40.117+0200",
+      "items": [
+        {
+          "field": "status",
+          "fieldtype": "jira",
+          "fieldId": "status",
+          "from": "10002",
+          "fromString": "Backlog",
+          "to": "3",
+          "toString": "In Progress"
+        }
+      ]
+    },
+    {
+      "id": "10006",
+      "author": {
+        "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+        "accountId": "557058:00000001-test-4000-8000-account00000",
+        "displayName": "Vladimir Radev",
+        "active": true,
+        "accountType": "atlassian"
+      },
+      "created": "2026-11-28T13:11:42.683+0200",
+      "items": [
+        {
+          "field": "status",
+          "fieldtype": "jira",
+          "fieldId": "status",
+          "from": "3",
+          "fromString": "In Progress",
+          "to": "10001",
+          "toString": "Done"
+        },
+        {
+          "field": "resolution",
+          "fieldtype": "jira",
+          "fieldId": "resolution",
+          "from": null,
+          "fromString": null,
+          "to": "10000",
+          "toString": "Done"
+        }
+      ]
+    }
+  ]
+}

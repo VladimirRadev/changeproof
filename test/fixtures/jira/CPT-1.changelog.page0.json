@@ -1,0 +1,53 @@
+{
+  "self": "https://changeproof-test.atlassian.net/rest/api/3/issue/CPT-1/changelog?maxResults=2&startAt=0",
+  "nextPage": "https://changeproof-test.atlassian.net/rest/api/3/issue/CPT-1/changelog?maxResults=2&startAt=2",
+  "maxResults": 2,
+  "startAt": 0,
+  "total": 3,
+  "isLast": false,
+  "values": [
+    {
+      "id": "10001",
+      "author": {
+        "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+        "accountId": "557058:00000001-test-4000-8000-account00000",
+        "displayName": "Vladimir Radev",
+        "active": true,
+        "accountType": "atlassian"
+      },
+      "created": "2026-11-28T13:11:30.513+0200",
+      "items": [
+        {
+          "field": "status",
+          "fieldtype": "jira",
+          "fieldId": "status",
+          "from": "10002",
+          "fromString": "Backlog",
+          "to": "3",
+          "toString": "In Progress"
+        }
+      ]
+    },
+    {
+      "id": "10002",
+      "author": {
+        "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+        "accountId": "557058:00000001-test-4000-8000-account00000",
+        "displayName": "Vladimir Radev",
+        "active": true,
+        "accountType": "atlassian"
+      },
+      "created": "2026-11-28T13:11:32.636+0200",
+      "items": [
+        {
+          "field": "RemoteWorkItemLink",
+          "fieldtype": "jira",
+          "from": null,
+          "fromString": null,
+          "to": "10000",
+          "toString": "Risk assessment CPT-1 (Web Link)"
+        }
+      ]
+    }
+  ]
+}

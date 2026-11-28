@@ -1,0 +1,15 @@
+[
+  {
+    "id": 10000,
+    "self": "https://changeproof-test.atlassian.net/rest/api/3/issue/CPT-1/remotelink/10000",
+    "application": {},
+    "object": {
+      "url": "https://changeproof-test.atlassian.net/wiki/spaces/CPT/pages/1001/Risk+assessment+CPT-1",
+      "title": "Risk assessment CPT-1",
+      "icon": {},
+      "status": {
+        "icon": {}
+      }
+    }
+  }
+]

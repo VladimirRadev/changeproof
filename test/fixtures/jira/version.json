@@ -1,0 +1,12 @@
+{
+  "self": "https://changeproof-test.atlassian.net/rest/api/3/version/10000",
+  "id": "10000",
+  "description": "First ChangeProof test release",
+  "name": "1.0",
+  "archived": false,
+  "released": false,
+  "releaseDate": "2026-12-15",
+  "overdue": false,
+  "userReleaseDate": "15/Dec/26",
+  "projectId": 10000
+}

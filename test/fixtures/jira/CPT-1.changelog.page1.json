@@ -1,0 +1,31 @@
+{
+  "self": "https://changeproof-test.atlassian.net/rest/api/3/issue/CPT-1/changelog?maxResults=2&startAt=2",
+  "maxResults": 2,
+  "startAt": 2,
+  "total": 3,
+  "isLast": true,
+  "values": [
+    {
+      "id": "10003",
+      "author": {
+        "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+        "accountId": "557058:00000001-test-4000-8000-account00000",
+        "displayName": "Vladimir Radev",
+        "active": true,
+        "accountType": "atlassian"
+      },
+      "created": "2026-11-28T13:11:36.665+0200",
+      "items": [
+        {
+          "field": "description",
+          "fieldtype": "jira",
+          "fieldId": "description",
+          "from": null,
+          "fromString": "Limit card authorisation calls to 50 per second per merchant.",
+          "to": null,
+          "toString": "Limit card authorisation calls to 100 per second per merchant."
+        }
+      ]
+    }
+  ]
+}

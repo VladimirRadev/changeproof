@@ -1,0 +1,89 @@
+{
+  "issues": [
+    {
+      "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+      "id": "10001",
+      "self": "https://changeproof-test.atlassian.net/rest/api/3/issue/10001",
+      "key": "CPT-2",
+      "fields": {
+        "summary": "Hotfix: card BIN lookup timeout",
+        "issuetype": {
+          "self": "https://changeproof-test.atlassian.net/rest/api/3/issuetype/10001",
+          "id": "10001",
+          "description": "A small, distinct piece of work.",
+          "name": "Task",
+          "subtask": false,
+          "hierarchyLevel": 0
+        },
+        "attachment": [],
+        "created": "2026-11-28T13:11:37.585+0200",
+        "project": {
+          "self": "https://changeproof-test.atlassian.net/rest/api/3/project/10000",
+          "id": "10000",
+          "key": "CPT",
+          "name": "ChangeProof Test",
+          "projectTypeKey": "software",
+          "simplified": false
+        },
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "BIN lookups time out after the provider change; raise the timeout to 3 s."
+                }
+              ]
+            }
+          ]
+        },
+        "issuelinks": [],
+        "reporter": {
+          "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+          "accountId": "557058:00000001-test-4000-8000-account00000",
+          "displayName": "Vladimir Radev",
+          "active": true,
+          "accountType": "atlassian"
+        },
+        "assignee": {
+          "self": "https://changeproof-test.atlassian.net/rest/api/3/user?accountId=557058%3A00000001-test-4000-8000-account00000",
+          "accountId": "557058:00000001-test-4000-8000-account00000",
+          "displayName": "Vladimir Radev",
+          "active": true,
+          "accountType": "atlassian"
+        },
+        "fixVersions": [
+          {
+            "self": "https://changeproof-test.atlassian.net/rest/api/3/version/10000",
+            "id": "10000",
+            "description": "First ChangeProof test release",
+            "name": "1.0",
+            "archived": false,
+            "released": false,
+            "releaseDate": "2026-12-15"
+          }
+        ],
+        "status": {
+          "self": "https://changeproof-test.atlassian.net/rest/api/3/status/10001",
+          "description": "",
+          "name": "Done",
+          "id": "10001",
+          "statusCategory": {
+            "self": "https://changeproof-test.atlassian.net/rest/api/3/statuscategory/3",
+            "id": 3,
+            "key": "done",
+            "colorName": "green",
+            "name": "Done"
+          }
+        },
+        "labels": [
+          "emergency-change"
+        ]
+      }
+    }
+  ],
+  "isLast": true
+}
