@@ -119,8 +119,17 @@ describe('canAdministerProject', () => {
       }
     });
     expect(await canAdministerProject(api, 'PAY')).toBe(false);
-    expect(asked).toEqual(['PAY:ADMINISTER_PROJECTS']);
+    expect(asked).toEqual(['PAY:ADMINISTER_PROJECTS,ADMINISTER']);
     expect(await canAdministerProject(projectApi(), 'PAY')).toBe(true);
     expect(await canAdministerProject(projectApi({ getMyPermissions: async () => ({}) }), 'PAY')).toBe(false);
+  });
+
+  it('also accepts Jira administrators, who can open every project settings page', async () => {
+    const api = projectApi({
+      getMyPermissions: async () => ({
+        permissions: { ADMINISTER_PROJECTS: { havePermission: false }, ADMINISTER: { havePermission: true } }
+      })
+    });
+    expect(await canAdministerProject(api, 'PAY')).toBe(true);
   });
 });

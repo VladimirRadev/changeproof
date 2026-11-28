@@ -101,8 +101,13 @@ export async function fetchCurrentUser(api: JiraProjectApi): Promise<CurrentUser
   return { accountId: me.accountId, displayName: me.displayName || me.accountId };
 }
 
-/** True when the calling user may administer the project (the right to change its policy). */
+/**
+ * True when the calling user may change the project's policy: a project administrator
+ * (ADMINISTER_PROJECTS) or a Jira administrator (ADMINISTER), the same people Jira lets
+ * open the project settings.
+ */
 export async function canAdministerProject(api: JiraProjectApi, projectKey: string): Promise<boolean> {
-  const result = await api.getMyPermissions(checkProjectKey(projectKey), ['ADMINISTER_PROJECTS']);
-  return result.permissions?.ADMINISTER_PROJECTS?.havePermission === true;
+  const result = await api.getMyPermissions(checkProjectKey(projectKey), ['ADMINISTER_PROJECTS', 'ADMINISTER']);
+  const has = (key: string): boolean => result.permissions?.[key]?.havePermission === true;
+  return has('ADMINISTER_PROJECTS') || has('ADMINISTER');
 }
