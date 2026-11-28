@@ -616,7 +616,8 @@ const App = () => {
             <Lozenge>{view.policySource === 'project' ? 'Project policy' : 'Default policy'}</Lozenge>
             <Text size="small" color="color.text.subtlest">
               Evaluated {view.release.total} work items in {seconds(view.elapsedMs)} at {formatLocal(view.evaluatedAt, timeZone)}.
-              Fingerprint of the current evidence <Code>{shortHash(view.sha256)}</Code>. Times in the evidence are UTC.
+              Fingerprint of the current evidence <Code>{shortHash(view.sha256)}</Code>. Times in the evidence are UTC; a release
+              date ends at midnight {view.releaseTimeZone} (policy time zone, change it in Project settings → ChangeProof).
             </Text>
           </Inline>
         </Stack>

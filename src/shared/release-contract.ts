@@ -15,6 +15,8 @@ export interface ReleaseView {
   projectKey: string;
   version: ProjectVersion;
   policySource: PolicySource;
+  /** IANA time zone of the policy in which a release date ends (C3). */
+  releaseTimeZone: string;
   release: ReleaseEvaluation;
   /** Fingerprint the evidence would get if it were sealed now. */
   sha256: string;

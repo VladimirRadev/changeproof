@@ -60,6 +60,7 @@ async function viewOf(deps: ReleasePageDeps, evidence: ReleaseEvidence): Promise
     projectKey,
     version: evidence.version,
     policySource: evidence.policySource,
+    releaseTimeZone: evidence.policy.releaseTimeZone,
     release: evidence.release,
     sha256: evidence.sha256,
     evaluatedAt: evidence.evaluatedAt,

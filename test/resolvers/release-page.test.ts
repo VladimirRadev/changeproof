@@ -8,11 +8,11 @@ import { FIXTURE_ACCOUNT } from '../helpers/fixtures';
 import { fakeJira, type FakeJira } from '../helpers/fake-jira';
 import { memoryKv } from '../helpers/memory-kv';
 
-function setup(jiraOverrides: Partial<FakeJira> = {}) {
+function setup(jiraOverrides: Partial<FakeJira> = {}, policy = resolvePolicy()) {
   const jira = fakeJira(jiraOverrides);
   const service = createReleaseService({
     jira,
-    policies: async () => ({ policy: resolvePolicy(), source: 'default' }),
+    policies: async () => ({ policy, source: 'default' }),
     seals: createSealStore(memoryKv()),
     now: () => '2026-11-29T00:00:00.000Z',
     clock: () => 0
@@ -28,6 +28,13 @@ describe('release page resolver', () => {
     const { deps } = setup();
     const response = await listVersions(deps, ctx);
     expect(response.ok && response.versions.map((v) => v.id)).toEqual(['10000', '10001']);
+  });
+
+  it('tells the page in which time zone release days end (finding 13)', async () => {
+    const utc = await getRelease(setup().deps, ctx, '10000');
+    expect(utc.ok && utc.view.releaseTimeZone).toBe('UTC');
+    const sofia = await getRelease(setup({}, resolvePolicy({ releaseTimeZone: 'Europe/Sofia' })).deps, ctx, '10000');
+    expect(sofia.ok && sofia.view.releaseTimeZone).toBe('Europe/Sofia');
   });
 
   it('needs a project in context', async () => {
