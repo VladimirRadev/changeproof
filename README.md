@@ -1,12 +1,138 @@
 # ChangeProof
 
-Audit-ready change evidence for regulated software teams, rebuilt from the Jira history you already have.
+**Audit-ready change evidence for regulated software teams, rebuilt from the Jira history you already have.**
 
-ChangeProof is an Atlassian Forge app for Jira. It reads each work item's own history (changelog, comments,
-links, versions) and shows, per change, whether it is audit-ready and which control fails and why.
+ChangeProof is an Atlassian Forge app for Jira. Banks, payment companies, insurers and other regulated teams must
+show auditors that every production change was approved by someone other than its author, approved before it
+shipped, tested, risk-assessed and not edited after sign-off. Today that proof is collected by hand from Jira
+screenshots in the weeks before an audit.
 
-Status: under active development for Codegeist 2026. The full README (controls, install link, screenshots)
-follows.
+ChangeProof reads each work item's own history (status changes, comments, field edits, issue links, web links,
+attachments and fix versions) and answers, per change and per release: is it audit-ready, and if not, which control
+fails and why, with the person, the time and a link. It seals a release's evidence into a SHA-256 fingerprinted pack
+and later shows any drift since sealing. A Rovo agent answers the same questions in plain language.
+
+No process change: no new workflow, no new fields. Everything runs on Atlassian.
+
+## Who it is for
+
+- **IT auditors and compliance officers** who need per-change evidence for ICT change management.
+- **Engineering managers and release managers** who want to know before a release ships whether it will pass an audit.
+
+## The seven controls
+
+Each control returns **Pass**, **Fail**, **Warn** (a person should look) or **N/A** with an evidence sentence. A change
+is audit-ready only when every applicable control passes. All names, statuses, labels and limits are configurable
+per project.
+
+| Id | Control | Default rule |
+|---|---|---|
+| C1 | Approval recorded | A person moved the item into an approval status (Approved, Ready for release, Ready to deploy) or wrote a comment whose first line starts with "Approved" or that contains "/approve". Approvals by apps are ignored; moving the item back to In Progress revokes an earlier approval. |
+| C2 | Independent approver (segregation of duties) | The approver was neither the assignee at approval time nor the person who moved the item to In Progress. The assignee is rebuilt from the history, so a later reassignment cannot hide a self-approval. An approver who was an earlier assignee gives a warning. |
+| C3 | Approved before release | The approval is no later than the end of the earliest fix version's release date (policy time zone, default UTC), or no later than the first move to Done when no release date is set. |
+| C4 | No change after approval | No edit to summary, description or fix version after the approval; each later edit is listed with field, person and time. |
+| C5 | Risk assessment linked | A web link or description link to a Confluence page (`/wiki/`), or a linked work item of type Risk. Items labelled `standard-change` are pre-assessed (N/A). |
+| C6 | Test evidence | A Done linked work item whose link type, relation or type starts with "test", the label `tested`, or an attachment named like a test report. |
+| C7 | Emergency change follow-up | Items labelled `emergency-change` may ship first, but a person must approve them within 3 days after the first move to Done. |
+
+### Which requirements these controls support
+
+ChangeProof collects evidence; it does not certify compliance. The auditor decides whether a gap is acceptable.
+
+| Requirement | What it asks for | Controls that produce evidence |
+|---|---|---|
+| **DORA**, Regulation (EU) 2022/2554, Article 9(4)(e) | "documented policies, procedures and controls for ICT change management ... to ensure that all changes to ICT systems are recorded, tested, assessed, approved, implemented and verified in a controlled manner" | C1 approved, C5 assessed, C6 tested, C4 and C3 controlled implementation, C7 emergency changes |
+| **ISO/IEC 27001:2022**, Annex A control 8.32 "Change management" | Changes to information processing facilities and information systems follow change management procedures | C1 to C7 as the per-change record of that procedure |
+| **PCI DSS v4.0.1**, requirement 6.5.1 (unchanged from v4.0) | Changes to system components in production follow procedures that include the reason and description, documentation of security impact, documented change approval by authorized parties, and testing | C1 and C2 approval by an authorized, independent party; C5 security and risk impact; C6 testing |
+| **SOX** Section 404 (15 U.S.C. 7262), internal control over financial reporting | IT general controls over program changes, as referenced in PCAOB AS 2201 (paragraphs .47 and .B29) | C1, C2 and C6 for program changes to in-scope systems; sealed packs as retained evidence |
+
+Sources checked on 28 Nov 2026: EUR-Lex text of Regulation (EU) 2022/2554 (Article 9(4)(e) quoted verbatim above); the
+PCI DSS v4.0.1 standard published by the PCI Security Standards Council (requirement 6.5.1, page 155) and its summary
+of changes from v4.0; 15 U.S.C. 7262 (govinfo.gov) and PCAOB AS 2201. For ISO/IEC 27001:2022 the control number 8.32 is
+confirmed by NIST's official SP 800-53 to ISO/IEC 27001:2022 crosswalk; the ISO text itself is not public, so it is
+paraphrased above, not quoted.
+
+## What you see in Jira
+
+| Where | What |
+|---|---|
+| **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown automatically on every work item. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", that expands to all seven controls. |
+| **Work item panel "ChangeProof"** (`jira:issuePanel`) | The full control list with evidence, findings and links. Add it to a work item from the app actions button under the work item title. |
+| **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close. **Seal evidence pack**, **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals. |
+| **Space settings → Apps → ChangeProof** (`jira:projectSettingsPage`) | Every policy rule with help text and validation. Project administrators and Jira administrators can save; everyone else sees it read-only. |
+| **Rovo chat → agent "ChangeProof Auditor"** (`rovo:agent`) | Questions in plain language, answered from the same evidence. |
+
+### Sealed evidence packs
+
+Sealing stores a canonical JSON snapshot of the release evaluation (verdicts, evidence sentences, approvers, the policy
+used) together with its SHA-256, who sealed it (account id and name) and when. The pack is stored in Forge storage, split
+into parts below the 240 KiB value limit; reading a seal recomputes the SHA-256 and reports any mismatch. **Check drift**
+rebuilds the evidence now and lists work items added or removed since sealing, changed verdicts and changed control
+statuses. **Export** shows the pack as Markdown (a report for working papers), CSV (one row per work item) and JSON,
+each in a read-only text box to copy. The JSON is byte-for-byte the fingerprinted text: saved as a file without a
+trailing newline, `sha256sum <file>.json` prints the seal's SHA-256.
+
+## Rovo agent "ChangeProof Auditor"
+
+Open Rovo chat on a site where the app is installed, choose **Agents → ChangeProof Auditor**, and try a starter:
+
+- "Which changes in PAY 2.4 were approved by their own author?"
+- "Is release PAY 2.4 audit-ready? Summarize the gaps by control."
+- "Show the audit evidence for PAY-9."
+- "Seal the evidence pack for PAY 2.3."
+
+Actions: `get-change-evidence` (one work item), `get-release-evidence` (one version), `list-control-gaps` (one version,
+optionally one control) and `seal-evidence-pack` (a CREATE action, so Rovo asks the user to confirm before sealing).
+The actions read Jira as the person chatting and return compact JSON with verdicts, evidence sentences and links, which
+the agent quotes. The seal is recorded under the account from the Forge context, never from chat input.
+
+## Install
+
+- **Judges:** use the installation link from the Devpost submission and pick a Jira site. The agent needs Rovo on the site.
+- **Developers:** `npm install --ignore-scripts`, `npm test`, then with the Atlassian Forge CLI: `forge deploy -e development`
+  and `forge install --site <your-site>.atlassian.net --product jira`.
+
+### Demo data
+
+`node scripts/seed-demo.mjs [--site <site>] [--reset]` creates the company-managed project **PAY "Payments Core"** with a
+workflow that has an **Approved** status, versions 2.2.1, 2.3 (released) and 2.4 (due 10 Dec 2026), 17 payments changes
+plus linked test and risk work items, and Confluence risk pages in the space "PAY Risk". Every step is a real REST call,
+so the history is genuine: self-approvals, an approval revoked by rework, edits after approval, a missing risk
+assessment, an approval after release, and an emergency change without follow-up. It reads the email and API token from
+`ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` or `~/.config/codegeist-2026/atlassian-api-token.json` and never prints them.
+
+## Limits
+
+- One release evaluation reads up to **100 work items**; a larger version gets a clear message instead of a timeout.
+  Measured on a Jira Cloud demo site: 18 work items with full history in 2.1 to 3.0 s, 12 in 1.0 to 2.8 s.
+- Jira records history with the real server time, so evidence cannot be backdated, and neither can ChangeProof's.
+- File download from UI Kit (the Preview `FileCard` component) did not start a browser download in our tests, so the
+  export is offered as text to copy.
+
+## Privacy and security
+
+- **Runs on Atlassian.** Forge functions and Forge key-value storage only. No external servers, no `permissions.external`
+  entries, so no data leaves the Atlassian platform.
+- **No LLM calls by the app.** No Forge LLM module and no `@forge/llm`. The Rovo agent runs on the site's own Rovo.
+- **Respects Jira permissions.** Every Jira read runs as the person viewing the page or chatting (`asUser`), so nobody
+  sees evidence for work items they cannot open.
+- **Scopes and why:**
+  - `read:jira-work`: work items, changelogs, comments, links, versions, statuses, and the permission check for the
+    settings page.
+  - `read:jira-user`: `GET /rest/api/3/myself`, to record the name of the person who sealed a pack or saved a policy.
+  - `storage:app`: the per-project policy and the sealed evidence packs.
+- **What is stored:** the project policy, and for each seal the evaluated evidence of that release (work item keys and
+  summaries, names and account ids of assignees and approvers, evidence sentences). The app offers no way to edit or
+  delete a seal.
+
+## Architecture
+
+- `src/core`: the pure engine (types, one module per control, `evaluateChange`, `evaluateRelease`, canonical JSON,
+  SHA-256, pack diff, exports, policy validation). No Forge imports.
+- `src/jira`: the Jira REST adapter (paged changelog and comments, JQL search by fix version with bounded concurrency).
+- `src/storage`, `src/service`, `src/resolvers`, `src/actions`: Forge storage, release use cases, UI resolvers, Rovo actions.
+- `src/frontend`: UI Kit pages.
+- Tests: `npx vitest run` (301 tests); `src/core` and `src/jira` are covered to 100 % of lines.
 
 ## License
 
