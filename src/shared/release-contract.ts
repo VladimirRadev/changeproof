@@ -28,6 +28,8 @@ export interface ReleaseView {
   canSeal: boolean;
   /** Work items of the version the viewer cannot see (a count only), or null when unknown. */
   hiddenCount: number | null;
+  /** Whether ChangeProof is enabled for the project (the work item badge evaluates only then). */
+  enabled: boolean;
 }
 
 export interface DriftView {
@@ -68,4 +70,5 @@ export type ReleaseDefs = {
   sealRelease: (args: { versionId: string }) => SealResponse;
   checkDrift: (args: { versionId: string; sealId?: string }) => DriftResponse;
   exportPack: (args: { versionId: string; sealId?: string }) => ExportResponse;
+  enableProject: (args: { versionId: string }) => ReleaseResponse;
 };

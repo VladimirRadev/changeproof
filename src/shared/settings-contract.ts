@@ -12,6 +12,10 @@ export interface SettingsView {
   updatedBy?: { accountId: string; displayName: string };
   /** True when the viewer may change the policy (ADMINISTER_PROJECTS). */
   canEdit: boolean;
+  /** Whether ChangeProof is enabled for the project (off until an administrator enables it). */
+  enabled: boolean;
+  /** Who last switched it on or off, and when. */
+  enabledChange?: { at: string; by: { accountId: string; displayName: string } };
 }
 
 export type SettingsResponse = { ok: true; view: SettingsView } | { ok: false; error: string };
@@ -24,4 +28,5 @@ export type SettingsDefs = {
   getSettings: () => SettingsResponse;
   saveSettings: (args: { policy: PolicyForm }) => SaveSettingsResponse;
   resetSettings: () => SettingsResponse;
+  setEnabled: (args: { enabled: boolean }) => SettingsResponse;
 };

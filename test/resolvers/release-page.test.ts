@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolvePolicy } from '../../src/core/policy';
 import { JiraApiError } from '../../src/jira/api';
-import { checkDrift, exportPackFiles, getRelease, listVersions, sealRelease, type ReleasePageDeps } from '../../src/resolvers/release-page';
+import { checkDrift, enableProject, exportPackFiles, getRelease, listVersions, sealRelease, type ReleasePageDeps } from '../../src/resolvers/release-page';
+import { createProjectStore } from '../../src/storage/project-store';
 import { createReleaseService } from '../../src/service/release-service';
 import { createSealStore } from '../../src/storage/seal-store';
 import { FIXTURE_ACCOUNT } from '../helpers/fixtures';
@@ -17,7 +18,7 @@ function setup(jiraOverrides: Partial<FakeJira> = {}, policy = resolvePolicy()) 
     now: () => '2026-11-29T00:00:00.000Z',
     clock: () => 0
   });
-  const deps: ReleasePageDeps = { service, jira, log: vi.fn() };
+  const deps: ReleasePageDeps = { service, jira, projects: createProjectStore(memoryKv()), now: () => '2026-11-29T00:00:00.000Z', log: vi.fn() };
   return { deps, jira };
 }
 
@@ -35,6 +36,21 @@ describe('release page resolver', () => {
     expect(utc.ok && utc.view.releaseTimeZone).toBe('UTC');
     const sofia = await getRelease(setup({}, resolvePolicy({ releaseTimeZone: 'Europe/Sofia' })).deps, ctx, '10000');
     expect(sofia.ok && sofia.view.releaseTimeZone).toBe('Europe/Sofia');
+  });
+
+  it('shows whether ChangeProof is enabled and lets an administrator enable it (finding 19)', async () => {
+    const { deps } = setup();
+    const before = await getRelease(deps, ctx, '10000');
+    expect(before.ok && before.view.enabled).toBe(false);
+    const enabled = await enableProject(deps, ctx, '10000');
+    expect(enabled.ok && enabled.view.enabled).toBe(true);
+    expect(await deps.projects.isEnabled('CPT')).toBe(true);
+
+    const viewer = setup({ getMyPermissions: async () => ({ permissions: {} }) });
+    expect(await enableProject(viewer.deps, ctx, '10000')).toEqual({
+      ok: false,
+      error: 'Only project administrators can enable ChangeProof. Ask one of them to turn it on in Project settings → ChangeProof.'
+    });
   });
 
   it('needs a project in context', async () => {

@@ -25,6 +25,19 @@ export function formatLocal(iso: string, timeZone: string | undefined): string {
   }
 }
 
+/** Where an administrator switches ChangeProof on; shown wherever it is still off. */
+export const ENABLE_HOW = 'A project administrator can turn it on in Project settings → Apps → ChangeProof → "Enable ChangeProof for this project".';
+
+/** The short, neutral note shown on a work item of a project that has not enabled ChangeProof. */
+export const NotEnabledNote = () => (
+  <Stack space="space.050">
+    <Text size="small">ChangeProof is not enabled for this project.</Text>
+    <Text size="small" color="color.text.subtle">
+      {ENABLE_HOW}
+    </Text>
+  </Stack>
+);
+
 export const StatusLozenge = ({ status }: { status: ControlStatus }) => {
   const style = STATUS_STYLE[status];
   return <Lozenge appearance={style.appearance}>{style.label}</Lozenge>;

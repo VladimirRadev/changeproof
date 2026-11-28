@@ -13,6 +13,8 @@ import type { PolicyReader } from '../storage/policy-store';
 
 export interface PanelDeps {
   jira: JiraApi & JiraProjectApi;
+  /** Whether a project administrator enabled ChangeProof for the project. */
+  isEnabled: (projectKey: string) => Promise<boolean>;
   getPolicy: PolicyReader;
   /** Current instant as an ISO string. */
   now: () => string;
@@ -39,12 +41,14 @@ export async function loadChangeEvidence(deps: PanelDeps, request: PanelRequest)
   const { issueKey, projectKey } = request;
   if (!issueKey || !projectKey) return { ok: false, error: 'Open this panel on a Jira work item.' };
   try {
+    // A project that has not enabled ChangeProof gets a note, and Jira is not read at all.
+    if (!(await deps.isEnabled(projectKey))) return { ok: true, enabled: false };
     const [{ policy, source }, record] = await Promise.all([
       deps.getPolicy(projectKey),
       fetchSiteUrl(deps.jira).then((siteUrl) => fetchChangeRecord(deps.jira, issueKey, { siteUrl }))
     ]);
     const evaluation = evaluateChange(record, policy, { asOf: deps.now() });
-    return { ok: true, evaluation, policySource: source };
+    return { ok: true, enabled: true, evaluation, policySource: source };
   } catch (error) {
     deps.log(`ChangeProof: evaluating ${issueKey} failed`, error instanceof Error ? `${error.name}: ${error.message}` : error);
     return { ok: false, error: describeFailure(error) };

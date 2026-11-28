@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolvePolicy } from '../../src/core/policy';
-import { getSettings, resetSettings, saveSettings, type SettingsDeps } from '../../src/resolvers/settings-page';
+import { getSettings, resetSettings, saveSettings, setProjectEnabled, type SettingsDeps } from '../../src/resolvers/settings-page';
 import { createPolicyStore } from '../../src/storage/policy-store';
+import { createProjectStore } from '../../src/storage/project-store';
 import { FIXTURE_ACCOUNT } from '../helpers/fixtures';
 import { fakeJira, type FakeJira } from '../helpers/fake-jira';
 import { memoryKv } from '../helpers/memory-kv';
@@ -11,6 +12,7 @@ function setup(jiraOverrides: Partial<FakeJira> = {}) {
   const deps: SettingsDeps = {
     jira: fakeJira(jiraOverrides),
     policies: createPolicyStore(kv),
+    projects: createProjectStore(kv),
     now: () => '2026-11-29T08:00:00.000Z',
     log: vi.fn()
   };
@@ -25,11 +27,30 @@ describe('settings page resolver', () => {
     const { deps } = setup();
     expect(await getSettings(deps, ctx)).toEqual({
       ok: true,
-      view: { projectKey: 'CPT', policy: resolvePolicy(), defaults: resolvePolicy(), source: 'default', canEdit: true }
+      view: { projectKey: 'CPT', policy: resolvePolicy(), defaults: resolvePolicy(), source: 'default', canEdit: true, enabled: false }
     });
     const viewer = setup(readOnly);
     const response = await getSettings(viewer.deps, ctx);
     expect(response.ok && response.view.canEdit).toBe(false);
+  });
+
+  it('lets administrators switch ChangeProof on and off for the project (finding 19)', async () => {
+    const { deps } = setup();
+    const on = await setProjectEnabled(deps, ctx, true);
+    if (!on.ok) throw new Error(on.error);
+    expect(on.view).toMatchObject({
+      enabled: true,
+      enabledChange: { at: '2026-11-29T08:00:00.000Z', by: { accountId: FIXTURE_ACCOUNT, displayName: 'Vladimir Radev' } }
+    });
+    const off = await setProjectEnabled(deps, ctx, false);
+    expect(off.ok && off.view.enabled).toBe(false);
+
+    const viewer = setup(readOnly);
+    expect(await setProjectEnabled(viewer.deps, ctx, true)).toEqual({
+      ok: false,
+      error: 'Only project administrators can change the ChangeProof policy.'
+    });
+    expect(await deps.projects.isEnabled('CPT')).toBe(false);
   });
 
   it('saves a valid policy with the editor and the time, and returns it', async () => {

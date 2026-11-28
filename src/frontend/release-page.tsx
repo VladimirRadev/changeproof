@@ -40,7 +40,7 @@ import { CONTROL_IDS, type ChangeEvaluation, type ControlId, type ControlStatus 
 import type { ProjectVersion } from '../jira/project';
 import type { DriftView, ExportView, ReleaseDefs, ReleaseView } from '../shared/release-contract';
 import type { SealMeta } from '../storage/seal-store';
-import { formatLocal, StatusLozenge, STATUS_STYLE, VerdictLozenge } from './components/controls';
+import { ENABLE_HOW, formatLocal, StatusLozenge, STATUS_STYLE, VerdictLozenge } from './components/controls';
 
 const invoke = makeInvoke<ReleaseDefs>();
 
@@ -385,7 +385,7 @@ const App = () => {
   const [view, setView] = useState<ReleaseView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState<'seal' | 'drift' | 'export' | null>(null);
+  const [busy, setBusy] = useState<'seal' | 'drift' | 'export' | 'enable' | null>(null);
   const [drift, setDrift] = useState<DriftView | null>(null);
   const [files, setFiles] = useState<ExportView | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
@@ -440,6 +440,15 @@ const App = () => {
         );
       })
       .catch(() => setError('Sealing failed. Try again.'))
+      .finally(() => setBusy(null));
+  };
+
+  const enable = () => {
+    if (!versionId) return;
+    setBusy('enable');
+    invoke('enableProject', { versionId })
+      .then((response) => (response.ok ? setView(response.view) : setError(response.error)))
+      .catch(() => setError('Enabling failed. Try again.'))
       .finally(() => setBusy(null));
   };
 
@@ -533,6 +542,24 @@ const App = () => {
 
       {view && (
         <Stack space="space.300">
+          {!view.enabled && (
+            <SectionMessage appearance="information" title="ChangeProof is not enabled for this project">
+              <Stack space="space.100">
+                <Text>
+                  Work items of this project do not show their audit verdict yet. This page still evaluates releases on request.
+                </Text>
+                {view.canSeal ? (
+                  <Inline>
+                    <Button appearance="primary" onClick={enable} isDisabled={busy !== null}>
+                      {busy === 'enable' ? 'Enabling…' : 'Enable ChangeProof'}
+                    </Button>
+                  </Inline>
+                ) : (
+                  <Text size="small">{ENABLE_HOW}</Text>
+                )}
+              </Stack>
+            </SectionMessage>
+          )}
           {view.hiddenCount !== null && view.hiddenCount > 0 && (
             <SectionMessage appearance="information">
               <Text>

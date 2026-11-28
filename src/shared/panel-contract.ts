@@ -7,7 +7,9 @@ import type { ChangeEvaluation } from '../core/types';
 export type PolicySource = 'default' | 'project';
 
 export type PanelResponse =
-  | { ok: true; evaluation: ChangeEvaluation; policySource: PolicySource }
+  | { ok: true; enabled: true; evaluation: ChangeEvaluation; policySource: PolicySource }
+  /** ChangeProof is switched off for this project: nothing was evaluated. */
+  | { ok: true; enabled: false }
   | { ok: false; error: string };
 
 export type PanelDefs = {

@@ -7,11 +7,13 @@ import type { JiraProjectApi } from '../jira/api';
 import { canAdministerProject, fetchCurrentUser } from '../jira/project';
 import type { PolicyForm, SaveSettingsResponse, SettingsResponse } from '../shared/settings-contract';
 import type { PolicyStore } from '../storage/policy-store';
+import type { ProjectStore } from '../storage/project-store';
 import { describeError, errorDetail } from './errors';
 
 export interface SettingsDeps {
   jira: JiraProjectApi;
   policies: PolicyStore;
+  projects: ProjectStore;
   now: () => string;
   log: (message: string, detail?: unknown) => void;
 }
@@ -36,7 +38,11 @@ async function run<T>(deps: SettingsDeps, what: string, work: () => Promise<T>):
 }
 
 async function view(deps: SettingsDeps, projectKey: string): Promise<SettingsResponse> {
-  const [stored, canEdit] = await Promise.all([deps.policies.getPolicy(projectKey), canAdministerProject(deps.jira, projectKey)]);
+  const [stored, canEdit, project] = await Promise.all([
+    deps.policies.getPolicy(projectKey),
+    canAdministerProject(deps.jira, projectKey),
+    deps.projects.get(projectKey)
+  ]);
   return {
     ok: true,
     view: {
@@ -46,7 +52,9 @@ async function view(deps: SettingsDeps, projectKey: string): Promise<SettingsRes
       source: stored.source,
       ...(stored.updatedAt ? { updatedAt: stored.updatedAt } : {}),
       ...(stored.updatedBy ? { updatedBy: stored.updatedBy } : {}),
-      canEdit
+      canEdit,
+      enabled: project.enabled,
+      ...(project.updatedAt && project.updatedBy ? { enabledChange: { at: project.updatedAt, by: project.updatedBy } } : {})
     }
   };
 }
@@ -85,6 +93,18 @@ export async function resetSettings(deps: SettingsDeps, ctx: SettingsContext): P
     const me = await editor(deps, ctx, projectKey);
     if ('ok' in me) return me;
     await deps.policies.resetPolicy(projectKey);
+    return view(deps, projectKey);
+  });
+}
+
+/** Switches ChangeProof on or off for the project; project administrators only. */
+export async function setProjectEnabled(deps: SettingsDeps, ctx: SettingsContext, enabled: boolean): Promise<SettingsResponse> {
+  const { projectKey } = ctx;
+  if (!projectKey) return NO_PROJECT;
+  return run(deps, `${enabled ? 'enabling' : 'disabling'} ChangeProof for ${projectKey}`, async () => {
+    const me = await editor(deps, ctx, projectKey);
+    if ('ok' in me) return me;
+    await deps.projects.setEnabled(projectKey, enabled === true, { by: me, at: deps.now() });
     return view(deps, projectKey);
   });
 }

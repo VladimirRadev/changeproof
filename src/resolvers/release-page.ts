@@ -7,6 +7,7 @@
 import type { JiraProjectApi } from '../jira/api';
 import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_SEAL } from '../jira/project';
 import type { ReleaseEvidence, ReleaseService } from '../service/release-service';
+import type { ProjectStore } from '../storage/project-store';
 import type {
   DriftResponse,
   ExportResponse,
@@ -21,6 +22,8 @@ import { describeError, errorDetail } from './errors';
 export interface ReleasePageDeps {
   service: ReleaseService;
   jira: JiraProjectApi;
+  projects: ProjectStore;
+  now: () => string;
   log: (message: string, detail?: unknown) => void;
 }
 
@@ -52,9 +55,10 @@ async function view(deps: ReleasePageDeps, projectKey: string, versionId: string
 /** The page view of evidence already read from Jira: adds the seals and whether the viewer may seal. */
 async function viewOf(deps: ReleasePageDeps, evidence: ReleaseEvidence): Promise<ReleaseView> {
   const { projectKey } = evidence;
-  const [seals, canSeal] = await Promise.all([
+  const [seals, canSeal, enabled] = await Promise.all([
     deps.service.seals(projectKey, evidence.version.id),
-    canAdministerProject(deps.jira, projectKey)
+    canAdministerProject(deps.jira, projectKey),
+    deps.projects.isEnabled(projectKey)
   ]);
   return {
     projectKey,
@@ -67,7 +71,8 @@ async function viewOf(deps: ReleasePageDeps, evidence: ReleaseEvidence): Promise
     elapsedMs: evidence.elapsedMs,
     seals,
     canSeal,
-    hiddenCount: evidence.hiddenCount
+    hiddenCount: evidence.hiddenCount,
+    enabled
   };
 }
 
@@ -122,5 +127,24 @@ export async function exportPackFiles(deps: ReleasePageDeps, ctx: PageContext, v
       sealId
     );
     return { ok: true as const, files: { source, baseName, sha256, hiddenCount, markdown, csv, json } };
+  });
+}
+
+const NOT_ADMIN_ENABLE: Failure = {
+  ok: false,
+  error: 'Only project administrators can enable ChangeProof. Ask one of them to turn it on in Project settings → ChangeProof.'
+};
+
+/** The banner's Enable button: project or Jira administrators only, checked as the calling user. */
+export async function enableProject(deps: ReleasePageDeps, ctx: PageContext, versionId: string): Promise<ReleaseResponse> {
+  const { projectKey, accountId } = ctx;
+  if (!projectKey) return NO_PROJECT;
+  if (!accountId) return { ok: false, error: 'ChangeProof could not confirm who you are.' };
+  return run(deps, `enabling ChangeProof for ${projectKey}`, async (): Promise<ReleaseResponse> => {
+    const [me, admin] = await Promise.all([fetchCurrentUser(deps.jira), canAdministerProject(deps.jira, projectKey)]);
+    if (me.accountId !== accountId) return { ok: false, error: 'ChangeProof could not confirm who you are.' };
+    if (!admin) return NOT_ADMIN_ENABLE;
+    await deps.projects.setEnabled(projectKey, true, { by: me, at: deps.now() });
+    return { ok: true, view: await view(deps, projectKey, versionId, await siteUrlOf(deps)) };
   });
 }

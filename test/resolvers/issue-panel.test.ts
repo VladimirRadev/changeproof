@@ -25,6 +25,7 @@ const jira: JiraApi & JiraProjectApi = {
 
 const deps = (overrides: Partial<Parameters<typeof loadChangeEvidence>[0]> = {}) => ({
   jira,
+  isEnabled: async () => true,
   getPolicy: async () => ({ policy: resolvePolicy(), source: 'default' as const }),
   now: () => '2026-11-29T00:00:00.000Z',
   log: vi.fn(),
@@ -39,7 +40,7 @@ describe('loadChangeEvidence', () => {
     const response = await loadChangeEvidence(deps({ getPolicy }), request);
     expect(getPolicy).toHaveBeenCalledWith('CPT');
     expect(response.ok).toBe(true);
-    if (!response.ok) return;
+    if (!response.ok || !response.enabled) return;
     expect(response.policySource).toBe('default');
     expect(response.evaluation).toMatchObject({ issueKey: 'CPT-1', verdict: 'NOT_READY', asOf: '2026-11-29T00:00:00.000Z' });
     expect(response.evaluation.url).toBe(`${FIXTURE_SITE}/browse/CPT-1`);
@@ -48,15 +49,22 @@ describe('loadChangeEvidence', () => {
   it('takes the site URL from Jira, never from the page, so a forged URL cannot make foreign pages count (finding 5)', async () => {
     const forged = { ...request, siteUrl: 'https://evil.example' };
     const response = await loadChangeEvidence(deps(), forged);
-    if (!response.ok) throw new Error(response.error);
+    if (!response.ok || !response.enabled) throw new Error('not evaluated');
     expect(response.evaluation.url).toBe(`${FIXTURE_SITE}/browse/CPT-1`);
+  });
+
+  it('does not evaluate at all in a project where ChangeProof is not enabled (finding 19)', async () => {
+    const getIssue = vi.fn(jira.getIssue);
+    const response = await loadChangeEvidence(deps({ jira: { ...jira, getIssue }, isEnabled: async () => false }), request);
+    expect(response).toEqual({ ok: true, enabled: false });
+    expect(getIssue).not.toHaveBeenCalled();
   });
 
   it('honours a stricter project policy', async () => {
     const getPolicy = async () => ({ policy: resolvePolicy({ testedLabel: 'qa-passed' }), source: 'project' as const });
     const response = await loadChangeEvidence(deps({ getPolicy }), request);
-    expect(response.ok && response.evaluation.controls.find((c) => c.id === 'C6')?.status).toBe('FAIL');
-    expect(response.ok && response.policySource).toBe('project');
+    expect(response.ok && response.enabled && response.evaluation.controls.find((c) => c.id === 'C6')?.status).toBe('FAIL');
+    expect(response.ok && response.enabled && response.policySource).toBe('project');
   });
 
   it('explains missing context', async () => {

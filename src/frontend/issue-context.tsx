@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import ForgeReconciler, { Button, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { ChangeEvaluation } from '../core/types';
-import { ControlList, formatLocal, gapSentence, STATUS_STYLE, VerdictLozenge, verdictCounts } from './components/controls';
+import { ControlList, formatLocal, gapSentence, NotEnabledNote, STATUS_STYLE, VerdictLozenge, verdictCounts } from './components/controls';
 import { useChangeEvidence } from './components/use-change-evidence';
 
 const Compact = ({ evaluation, timeZone, onRefresh }: { evaluation: ChangeEvaluation; timeZone?: string; onRefresh: () => void }) => {
@@ -62,6 +62,7 @@ const App = () => {
       </Inline>
     );
   }
+  if (response.ok && !response.enabled) return <NotEnabledNote />;
   if (!response.ok) {
     return (
       <SectionMessage appearance="warning" title="ChangeProof could not check this work item">

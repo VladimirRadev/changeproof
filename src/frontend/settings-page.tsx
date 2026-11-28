@@ -154,6 +154,25 @@ const App = () => {
       .finally(() => setSaving(false));
   };
 
+  const toggleEnabled = () => {
+    if (!view) return;
+    setSaving(true);
+    setMessage(null);
+    invoke('setEnabled', { enabled: !view.enabled })
+      .then((response) => {
+        if (!response.ok) return setMessage({ kind: 'error', text: response.error });
+        setView(response.view);
+        setMessage({
+          kind: 'success',
+          text: response.view.enabled
+            ? 'ChangeProof is enabled: every work item of this project shows its audit verdict.'
+            : 'ChangeProof is disabled: work items show a short note instead of a verdict.'
+        });
+      })
+      .catch(() => setMessage({ kind: 'error', text: 'Changing the switch failed. Try again.' }))
+      .finally(() => setSaving(false));
+  };
+
   const reset = () => {
     setSaving(true);
     setMessage(null);
@@ -195,6 +214,20 @@ const App = () => {
             {view.source === 'project' && view.updatedAt
               ? `Project policy, last saved ${formatLocal(view.updatedAt, timeZone)} by ${view.updatedBy?.displayName ?? 'unknown'}.`
               : 'This project uses the default policy.'}
+          </Text>
+        </Stack>
+        <Stack space="space.050">
+          <Inline space="space.100" alignBlock="center">
+            <Toggle id="enabled" isChecked={view.enabled} isDisabled={readOnly || saving} onChange={toggleEnabled} />
+            <Label labelFor="enabled">Enable ChangeProof for this project</Label>
+          </Inline>
+          <Text size="small" color="color.text.subtle">
+            {view.enabled
+              ? 'On: every work item shows its audit verdict in the "Audit evidence" panel.'
+              : 'Off (the default): work items show a short note and nothing is evaluated. The release page works either way.'}
+            {view.enabledChange
+              ? ` Last switched ${formatLocal(view.enabledChange.at, timeZone)} by ${view.enabledChange.by.displayName}.`
+              : ''}
           </Text>
         </Stack>
         {readOnly && (

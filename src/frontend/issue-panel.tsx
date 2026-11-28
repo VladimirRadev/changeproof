@@ -6,7 +6,7 @@ import React from 'react';
 import ForgeReconciler, { Button, Inline, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { ChangeEvaluation } from '../core/types';
 import type { PolicySource } from '../shared/panel-contract';
-import { ControlList, formatLocal, VerdictLozenge, verdictCounts } from './components/controls';
+import { ControlList, formatLocal, NotEnabledNote, VerdictLozenge, verdictCounts } from './components/controls';
 import { useChangeEvidence } from './components/use-change-evidence';
 
 const Verdict = ({
@@ -54,6 +54,7 @@ const App = () => {
       </Inline>
     );
   }
+  if (response.ok && !response.enabled) return <NotEnabledNote />;
   if (!response.ok) {
     return (
       <SectionMessage appearance="error" title="ChangeProof could not check this work item">

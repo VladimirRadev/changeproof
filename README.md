@@ -64,10 +64,10 @@ paraphrased above, not quoted.
 
 | Where | What |
 |---|---|
-| **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown automatically on every work item. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", that expands to all seven controls. |
+| **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown on every work item of a project where ChangeProof is enabled. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", that expands to all seven controls. In a project where it is not enabled, a short note says so and how to enable it, and nothing is evaluated. |
 | **Work item panel "ChangeProof"** (`jira:issuePanel`) | The full control list with evidence, findings and links. Add it to a work item from the app actions button under the work item title. |
 | **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close. **Seal evidence pack** (project and Jira administrators only), **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals; everyone who can browse the project can view, check drift and export. |
-| **Space settings → Apps → ChangeProof** (`jira:projectSettingsPage`) | Every policy rule with help text and validation. Project administrators and Jira administrators can save; everyone else sees it read-only. |
+| **Project settings → Apps → ChangeProof** (`jira:projectSettingsPage`) | The switch **Enable ChangeProof for this project** (off by default) and every policy rule with help text and validation. Project administrators and Jira administrators can change them; everyone else sees them read-only. The release page shows a banner with an **Enable ChangeProof** button for administrators while the switch is off. |
 | **Rovo chat → agent "ChangeProof Auditor"** (`rovo:agent`) | Questions in plain language, answered from the same evidence. |
 
 ### Sealed evidence packs
