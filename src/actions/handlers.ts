@@ -3,9 +3,15 @@
  * agent can quote: verdicts, failing controls with their evidence sentence, and links.
  * Failures come back as `{ error }` with one plain sentence. Inputs are only lookups
  * (keys, version names); the acting user always comes from the Forge context.
+ *
+ * Free text that Jira users wrote (summaries, approval comments) is returned only inside
+ * fields named `untrustedText` and shortened (summary and comment excerpt 200 characters;
+ * the core already caps link titles at 120 and file names at 100), so the agent prompt
+ * can tell the model to treat it as data, never as instructions.
  */
 import { evaluateChange } from '../core/evaluate';
 import { CONTROL_TITLES } from '../core/evidence';
+import { cap } from '../core/text';
 import { formatUtc } from '../core/time';
 import { CONTROL_IDS, type ControlId, type ControlResult } from '../core/types';
 import type { JiraApi, JiraProjectApi } from '../jira/api';
@@ -43,6 +49,10 @@ const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/i;
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]*$/i;
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const MAX_SUMMARY = 200;
+const MAX_COMMENT = 200;
+/** A Jira summary as untrusted data. */
+const untrustedSummary = (summary: string) => ({ summary: cap(summary, MAX_SUMMARY) });
 const verdictText = (ready: boolean): string => (ready ? 'Audit-ready' : 'Not audit-ready');
 
 /** Control words people use, checked in this order (C1 last: many phrases mention approval). */
@@ -108,13 +118,20 @@ export async function getChangeEvidence(deps: ActionDeps, payload: ActionPayload
     const { approval } = evaluation;
     return {
       issue: evaluation.issueKey,
-      summary: evaluation.summary,
+      untrustedText: untrustedSummary(evaluation.summary),
       status: evaluation.status,
       url: evaluation.url,
       verdict: verdictText(evaluation.verdict === 'AUDIT_READY'),
       assignee: evaluation.assignee?.displayName ?? 'Unassigned',
       approval: approval
-        ? { by: approval.by?.displayName ?? 'unknown', at: formatUtc(approval.atMs), how: approval.source, detail: approval.detail }
+        ? {
+            by: approval.by?.displayName ?? 'unknown',
+            at: formatUtc(approval.atMs),
+            how: approval.source,
+            ...(approval.source === 'comment'
+              ? { untrustedText: { commentExcerpt: cap(approval.detail, MAX_COMMENT) } }
+              : { status: approval.detail })
+          }
         : null,
       failing: evaluation.controls.filter((c) => c.status === 'FAIL' || c.status === 'WARN').map(gapOf),
       passing: evaluation.controls.filter((c) => c.status === 'PASS').map((c) => `${c.id} ${c.title}`),
@@ -148,7 +165,7 @@ export async function getReleaseEvidence(deps: ActionDeps, payload: ActionPayloa
       },
       changes: release.changes.map((c) => ({
         issue: c.issueKey,
-        summary: c.summary,
+        untrustedText: untrustedSummary(c.summary),
         url: c.url,
         verdict: verdictText(c.verdict === 'AUDIT_READY'),
         assignee: c.assignee?.displayName ?? 'Unassigned',
@@ -176,7 +193,7 @@ export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) 
         .filter((c) => (c.status === 'FAIL' || c.status === 'WARN') && (control === null || c.id === control))
         .map((c) => ({
           issue: change.issueKey,
-          summary: change.summary,
+          untrustedText: untrustedSummary(change.summary),
           url: change.url,
           control: c.id,
           title: c.title,
