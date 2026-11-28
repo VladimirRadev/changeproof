@@ -1,0 +1,172 @@
+/**
+ * Reads everything ChangeProof needs from Jira, through a JiraApi, and builds
+ * ChangeRecords: issue fields, the full paged changelog, all comments, remote links,
+ * version details and status categories. Release reads use the enhanced JQL search.
+ */
+import type { ChangeRecord, FixVersion, StatusCategory } from '../core/types';
+import type { JiraApi } from './api';
+import { buildChangeRecord, mapStatusCategories, mapVersion } from './mapping';
+import type { RawComment, RawHistory, RawIssue } from './raw-types';
+
+/** Issue fields requested from Jira; nothing else is read. */
+export const ISSUE_FIELDS: readonly string[] = [
+  'summary',
+  'status',
+  'issuetype',
+  'assignee',
+  'reporter',
+  'labels',
+  'fixVersions',
+  'issuelinks',
+  'attachment',
+  'description',
+  'created',
+  'project'
+];
+
+const PAGE_SIZE = 100;
+const SEARCH_PAGE_SIZE = 50;
+/** Hard stop against a misbehaving API: 200 pages x 100 entries. */
+const MAX_PAGES = 200;
+
+export interface FetchOptions {
+  /** Site base URL, e.g. `https://acme.atlassian.net`, used for evidence links. */
+  siteUrl: string;
+}
+
+/** Shared per request so that statuses and versions are read once per evaluation. */
+interface FetchSession {
+  api: JiraApi;
+  siteUrl: string;
+  statusCategories: Promise<Map<string, StatusCategory>>;
+  versions: Map<string, Promise<FixVersion>>;
+}
+
+function openSession(api: JiraApi, siteUrl: string): FetchSession {
+  return { api, siteUrl, statusCategories: api.getStatuses().then(mapStatusCategories), versions: new Map() };
+}
+
+async function readChangelog(api: JiraApi, key: string): Promise<RawHistory[]> {
+  const all: RawHistory[] = [];
+  let startAt = 0;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await api.getChangelogPage(key, startAt, PAGE_SIZE);
+    const values = result.values ?? [];
+    all.push(...values);
+    if (result.isLast === true || values.length === 0) break;
+    startAt += values.length;
+    if (result.total !== undefined && startAt >= result.total) break;
+  }
+  return all;
+}
+
+async function readComments(api: JiraApi, key: string): Promise<RawComment[]> {
+  const all: RawComment[] = [];
+  let startAt = 0;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await api.getCommentPage(key, startAt, PAGE_SIZE);
+    const comments = result.comments ?? [];
+    all.push(...comments);
+    startAt += comments.length;
+    if (comments.length === 0 || result.total === undefined || startAt >= result.total) break;
+  }
+  return all;
+}
+
+function versionDetails(session: FetchSession, id: string): Promise<FixVersion> {
+  let pending = session.versions.get(id);
+  if (!pending) {
+    pending = session.api.getVersion(id).then(mapVersion);
+    session.versions.set(id, pending);
+  }
+  return pending;
+}
+
+async function recordFromIssue(session: FetchSession, issue: RawIssue): Promise<ChangeRecord> {
+  const key = issue.key ?? '';
+  const versionIds = (issue.fields?.fixVersions ?? []).map((v) => String(v.id ?? '')).filter((id) => id !== '');
+  const [histories, comments, remoteLinks, statusCategories, versions] = await Promise.all([
+    readChangelog(session.api, key),
+    readComments(session.api, key),
+    session.api.getRemoteLinks(key),
+    session.statusCategories,
+    Promise.all(versionIds.map((id) => versionDetails(session, id)))
+  ]);
+  return buildChangeRecord({
+    siteUrl: session.siteUrl,
+    issue,
+    histories,
+    comments,
+    remoteLinks,
+    versions: new Map(versions.map((v) => [v.id, v])),
+    statusCategories
+  });
+}
+
+/** Builds the ChangeRecord of one work item. */
+export async function fetchChangeRecord(api: JiraApi, key: string, options: FetchOptions): Promise<ChangeRecord> {
+  const session = openSession(api, options.siteUrl);
+  // Avoid an unhandled rejection if the issue read fails before statuses are awaited.
+  session.statusCategories.catch(() => undefined);
+  const issue = await api.getIssue(key, ISSUE_FIELDS);
+  return recordFromIssue(session, issue);
+}
+
+export interface ReleaseSelector {
+  projectKey: string;
+  /** The version id (preferred) or its name. */
+  version: { id?: string; name?: string };
+}
+
+const PROJECT_KEY = /^[A-Z][A-Z0-9_]*$/i;
+const quoteJql = (value: string): string => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+/** `project = "PAY" AND fixVersion = 10020 ORDER BY key ASC`. */
+export function buildReleaseJql(projectKey: string, version: { id?: string; name?: string }): string {
+  if (!PROJECT_KEY.test(projectKey)) throw new Error(`Invalid project key: ${JSON.stringify(projectKey)}`);
+  let versionClause: string;
+  if (version.id && /^\d+$/.test(version.id)) versionClause = version.id;
+  else if (version.name) versionClause = quoteJql(version.name);
+  else throw new Error('A version id or name is required');
+  return `project = ${quoteJql(projectKey)} AND fixVersion = ${versionClause} ORDER BY key ASC`;
+}
+
+/** Runs `fn` over `items` with at most `limit` calls in flight; results keep the input order. */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
+  return results;
+}
+
+/** Builds the ChangeRecords of every work item in a project version. */
+export async function fetchReleaseRecords(
+  api: JiraApi,
+  selector: ReleaseSelector,
+  options: FetchOptions & { concurrency?: number }
+): Promise<ChangeRecord[]> {
+  const jql = buildReleaseJql(selector.projectKey, selector.version);
+  const session = openSession(api, options.siteUrl);
+  session.statusCategories.catch(() => undefined);
+
+  const issues: RawIssue[] = [];
+  let nextPageToken: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result = await api.searchJql({
+      jql,
+      fields: ISSUE_FIELDS,
+      maxResults: SEARCH_PAGE_SIZE,
+      ...(nextPageToken ? { nextPageToken } : {})
+    });
+    issues.push(...(result.issues ?? []));
+    nextPageToken = result.nextPageToken;
+    if (result.isLast === true || !nextPageToken) break;
+  }
+  return mapLimit(issues, options.concurrency ?? 4, (issue) => recordFromIssue(session, issue));
+}
