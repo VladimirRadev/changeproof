@@ -49,7 +49,7 @@ describe('release page resolver', () => {
     const viewer = setup({ getMyPermissions: async () => ({ permissions: {} }) });
     expect(await enableProject(viewer.deps, ctx, '10000')).toEqual({
       ok: false,
-      error: 'Only project administrators can enable ChangeProof. Ask one of them to turn it on in Project settings → ChangeProof.'
+      error: 'Only project administrators can enable ChangeProof. Ask one of them to turn it on in Space settings → Apps → ChangeProof.'
     });
   });
 

@@ -26,7 +26,8 @@ export function formatLocal(iso: string, timeZone: string | undefined): string {
 }
 
 /** Where an administrator switches ChangeProof on; shown wherever it is still off. */
-export const ENABLE_HOW = 'A project administrator can turn it on in Project settings → Apps → ChangeProof → "Enable ChangeProof for this project".';
+export const ENABLE_HOW =
+  'A project administrator can turn it on in Space settings (project settings) → Apps → ChangeProof → "Enable ChangeProof for this project".';
 
 /** The short, neutral note shown on a work item of a project that has not enabled ChangeProof. */
 export const NotEnabledNote = () => (

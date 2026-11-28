@@ -132,7 +132,7 @@ export async function exportPackFiles(deps: ReleasePageDeps, ctx: PageContext, v
 
 const NOT_ADMIN_ENABLE: Failure = {
   ok: false,
-  error: 'Only project administrators can enable ChangeProof. Ask one of them to turn it on in Project settings → ChangeProof.'
+  error: 'Only project administrators can enable ChangeProof. Ask one of them to turn it on in Space settings → Apps → ChangeProof.'
 };
 
 /** The banner's Enable button: project or Jira administrators only, checked as the calling user. */

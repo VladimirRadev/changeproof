@@ -14,6 +14,28 @@ and later shows any drift since sealing. A Rovo agent answers the same questions
 
 No process change: no new workflow, no new fields. Everything runs on Atlassian.
 
+## Try it in 3 minutes
+
+Verified on 28 Nov 2026 on a Rovo demo site with a new project and Jira's default workflow (To Do, In Progress,
+Done), approving by comment. You need one other person on the site to assign work to; demo sites have several.
+
+1. Install ChangeProof on your site (link in the Devpost submission).
+2. Create a space (project): **Spaces → Create space → Scrum**, company-managed, name "Try ChangeProof", key `TRY`.
+3. **Space settings → Apps → ChangeProof**: switch on **Enable ChangeProof for this project** (it is off by default).
+4. **Space settings → Versions** (or Releases): create version `1.0` with a release date in the future.
+5. Create work item **TRY-1**: assign it to **another person**, Fix versions `1.0`, label `tested`, and put a link to
+   any Confluence page of your site in the description (the risk assessment). Do not move it to In Progress yourself.
+6. Create work item **TRY-2** the same way, but assign it to **yourself**.
+7. On both, add the comment `Approved`.
+8. Open TRY-1: the **Audit evidence** panel in the right column says **Audit-ready, 6 of 6 applicable controls pass**.
+   TRY-2 says **Not audit-ready**: C2 fails, "Self-approval: <you> approved ... while being the assignee".
+9. Open the space tab **Release evidence**, pick `1.0`: 50 % audit-ready, 1 segregation-of-duties violation.
+   Press **Seal evidence pack**.
+10. Change the summary of TRY-1, go back to **Release evidence** and press **Check drift**: "TRY-1 C4 No change after
+    approval: Pass → Fail" against the named baseline seal.
+11. In Rovo chat, pick the agent **ChangeProof Auditor** and ask "Which changes in TRY 1.0 were approved by their own
+    author?".
+
 ## Who it is for
 
 - **IT auditors and compliance officers** who need per-change evidence for ICT change management.
@@ -67,7 +89,7 @@ paraphrased above, not quoted.
 | **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown on every work item of a project where ChangeProof is enabled. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", that expands to all seven controls. In a project where it is not enabled, a short note says so and how to enable it, and nothing is evaluated. |
 | **Work item panel "ChangeProof"** (`jira:issuePanel`) | The full control list with evidence, findings and links. Add it to a work item from the app actions button under the work item title. |
 | **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close. **Seal evidence pack** (project and Jira administrators only), **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals; everyone who can browse the project can view, check drift and export. |
-| **Project settings → Apps → ChangeProof** (`jira:projectSettingsPage`) | The switch **Enable ChangeProof for this project** (off by default) and every policy rule with help text and validation. Project administrators and Jira administrators can change them; everyone else sees them read-only. The release page shows a banner with an **Enable ChangeProof** button for administrators while the switch is off. |
+| **Space settings (project settings) → Apps → ChangeProof** (`jira:projectSettingsPage`) | The switch **Enable ChangeProof for this project** (off by default) and every policy rule with help text and validation. Project administrators and Jira administrators can change them; everyone else sees them read-only. The release page shows a banner with an **Enable ChangeProof** button for administrators while the switch is off. |
 | **Rovo chat → agent "ChangeProof Auditor"** (`rovo:agent`) | Questions in plain language, answered from the same evidence. |
 
 ### Sealed evidence packs
