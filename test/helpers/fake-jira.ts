@@ -8,7 +8,11 @@ export type FakeJira = JiraApi & JiraProjectApi;
  * Jira backed by the recorded fixtures: project CPT with version 1.0 (id 10000) holding
  * CPT-1 and CPT-2, plus an unreleased 2.0 (id 10001) with no work items.
  */
-export function fakeJira(overrides: Partial<FakeJira> = {}): FakeJira & { calls: string[] } {
+export function fakeJira(
+  overrides: Partial<FakeJira> = {},
+  /** Work items the viewer may see when ChangeProof asks Jira `key in (...)`. */
+  visible: ReadonlySet<string> = new Set(['CPT-1', 'CPT-2'])
+): FakeJira & { calls: string[] } {
   const calls: string[] = [];
   const api: FakeJira = {
     getIssue: async (key) => fixture<RawIssue>(`${key}.issue.json`),
@@ -22,6 +26,11 @@ export function fakeJira(overrides: Partial<FakeJira> = {}): FakeJira & { calls:
     getStatuses: async () => fixture<RawStatus[]>('statuses.json'),
     async searchJql(request: SearchRequest) {
       calls.push(`search ${request.jql}`);
+      const byKey = /^key in \(([^)]*)\)/.exec(request.jql);
+      if (byKey) {
+        const keys = byKey[1]!.split(',').map((k) => k.trim());
+        return { issues: keys.filter((k) => visible.has(k)).map((key) => ({ key })), isLast: true };
+      }
       if (!request.jql.includes('fixVersion = 10000')) return { issues: [], isLast: true };
       return fixture<RawSearchPage>(request.nextPageToken ? 'search.page1.json' : 'search.page0.json');
     },

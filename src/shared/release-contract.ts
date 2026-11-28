@@ -33,6 +33,8 @@ export interface DriftView {
   legacy?: boolean;
   drift: DriftSummary | null;
   sealedEvidenceSha256?: string;
+  /** Sealed work items the viewer cannot see; left out of the comparison. */
+  hiddenCount?: number;
   currentSha256: string;
   current: PackSummary;
   evaluatedAt: string;
@@ -43,6 +45,8 @@ export interface ExportView {
   source: 'current' | 'sealed';
   baseName: string;
   sha256: string;
+  /** Sealed work items left out because the viewer cannot see them. */
+  hiddenCount: number;
   markdown: string;
   csv: string;
   json: string;

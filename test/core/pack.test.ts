@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateRelease } from '../../src/core/evaluate';
-import { buildPackSnapshot, diffPacks, fingerprintPack, PACK_SCHEMA, type PackSnapshot } from '../../src/core/pack';
+import { buildPackSnapshot, diffPacks, filterPack, fingerprintPack, PACK_SCHEMA, type PackSnapshot } from '../../src/core/pack';
 import { DEFAULT_POLICY, resolvePolicy, type Policy } from '../../src/core/policy';
 import type { ChangeRecord } from '../../src/core/types';
-import { alice, AS_OF, auditReadyRecord, edit, record } from '../helpers/records';
+import { alice, AS_OF, auditReadyRecord, edit, record, transition } from '../helpers/records';
 
 const version = { id: '10020', name: '2.4', releaseDate: '2026-11-20' };
 
@@ -40,6 +40,22 @@ describe('buildPackSnapshot', () => {
     expect(fingerprintPack(pack([auditReadyRecord()], DEFAULT_POLICY, '2026-11-28T00:00:00.000Z'))).toBe(
       fingerprintPack(pack([auditReadyRecord()], DEFAULT_POLICY, '2026-12-28T00:00:00.000Z'))
     );
+  });
+});
+
+describe('filterPack (finding 10)', () => {
+  it('keeps only the work items the viewer may see and recounts the summary', () => {
+    const selfApproved = auditReadyRecord({
+      key: 'PAY-2',
+      history: [transition('2026-11-02T08:00:00.000Z', alice, 'To Do', 'In Progress'), transition('2026-11-05T10:00:00.000Z', alice, 'In Review', 'Approved')]
+    });
+    const full = pack([auditReadyRecord({ key: 'PAY-1' }), selfApproved, record({ key: 'PAY-3' })]);
+    const visible = filterPack(full, new Set(['PAY-1', 'PAY-3']));
+    expect(visible.changes.map((c) => c.key)).toEqual(['PAY-1', 'PAY-3']);
+    expect(visible.summary).toEqual(pack([auditReadyRecord({ key: 'PAY-1' }), record({ key: 'PAY-3' })]).summary);
+    expect(visible.summary).toMatchObject({ total: 2, auditReady: 1, auditReadyPercent: 50, sodViolations: 0 });
+    expect(filterPack(full, new Set(['PAY-1', 'PAY-2', 'PAY-3']))).toEqual(full);
+    expect(filterPack(full, new Set()).summary).toMatchObject({ total: 0, auditReadyPercent: null });
   });
 });
 

@@ -201,8 +201,13 @@ const Gaps = ({ changes }: { changes: readonly ChangeEvaluation[] }) => {
 const statusName = (status: ControlStatus): string => STATUS_STYLE[status].label;
 const verdictName = (v: string): string => (v === 'AUDIT_READY' ? 'Audit-ready' : 'Not audit-ready');
 
+const hiddenLine = (count: number | undefined): string | null =>
+  count ? `${count === 1 ? '1 sealed work item is' : `${count} sealed work items are`} hidden from you; they are left out of this comparison.` : null;
+
 const DriftResult = ({ report, timeZone }: { report: DriftView; timeZone?: string }) => {
   const sealed = `${formatLocal(report.seal.sealedAt, timeZone)} by ${report.seal.sealedBy.displayName}`;
+  const baseline = `Baseline: the seal of ${sealed} (seal ${report.seal.sealId}).`;
+  const hidden = hiddenLine(report.hiddenCount);
   if (!report.verified || !report.drift) {
     return (
       <SectionMessage appearance="error" title="The sealed pack failed its integrity check">
@@ -219,10 +224,14 @@ const DriftResult = ({ report, timeZone }: { report: DriftView; timeZone?: strin
   if (drift.identical) {
     return (
       <SectionMessage appearance="success" title="No drift since the seal">
-        <Text>
-          The current evidence is identical to the evidence sealed {sealed}. Evidence fingerprint{' '}
-          <Code>{shortHash(report.currentSha256)}</Code>; seal fingerprint <Code>{shortHash(report.seal.sha256)}</Code>.{legacy}
-        </Text>
+        <Stack space="space.050">
+          <Text>
+            The current evidence is identical to the evidence sealed {sealed}. Evidence fingerprint{' '}
+            <Code>{shortHash(report.currentSha256)}</Code>; seal fingerprint <Code>{shortHash(report.seal.sha256)}</Code>.{legacy}
+          </Text>
+          <Text size="small">{baseline}</Text>
+          {hidden && <Text size="small">{hidden}</Text>}
+        </Stack>
       </SectionMessage>
     );
   }
@@ -240,6 +249,8 @@ const DriftResult = ({ report, timeZone }: { report: DriftView; timeZone?: strin
   return (
     <SectionMessage appearance="warning" title={`Drift since the seal of ${sealed}`}>
       <Stack space="space.100">
+        <Text size="small">{baseline}</Text>
+        {hidden && <Text size="small">{hidden}</Text>}
         <List type="unordered">
           {items.map((item) => (
             <ListItem key={item}>
@@ -318,6 +329,7 @@ const ExportText = ({ id, text }: { id: string; text: string }) => (
 
 const ExportModal = ({ files, onClose }: { files: ExportView; onClose: () => void }) => {
   const title = files.source === 'sealed' ? 'Export sealed evidence pack' : 'Export current evidence (not sealed)';
+  const hidden = files.hiddenCount;
   return (
     <Modal onClose={onClose} width="x-large">
       <ModalHeader>
@@ -325,6 +337,14 @@ const ExportModal = ({ files, onClose }: { files: ExportView; onClose: () => voi
       </ModalHeader>
       <ModalBody>
         <Stack space="space.200">
+          {hidden > 0 && (
+            <SectionMessage appearance="warning" title={`${hidden === 1 ? '1 sealed work item is' : `${hidden} sealed work items are`} hidden from you`}>
+              <Text>
+                Jira does not let you see them, so this export leaves them out. Its SHA-256 is therefore not the seal fingerprint; ask
+                someone who can see every work item of the release for the complete sealed pack.
+              </Text>
+            </SectionMessage>
+          )}
           <Text>
             Copy a format into your working papers: click in the box, press Ctrl+A (Cmd+A), then Ctrl+C (Cmd+C). Save the JSON
             as <Code>{files.baseName}.json</Code>; running <Code>sha256sum</Code> on it prints <Code>{files.sha256}</Code>, the
@@ -370,6 +390,13 @@ const App = () => {
   const [files, setFiles] = useState<ExportView | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [notice, setNotice] = useState<string | null>(null);
+  const [baselineId, setBaselineId] = useState<string | null>(null);
+
+  // The baseline is the seal drift and export compare with: the newest one unless the person picks another.
+  useEffect(() => {
+    const seals = view?.seals ?? [];
+    if (!seals.some((s) => s.sealId === baselineId)) setBaselineId(seals[0]?.sealId ?? null);
+  }, [view, baselineId]);
 
   useEffect(() => {
     if (!context) return;
@@ -448,7 +475,15 @@ const App = () => {
     { label: 'Not audit-ready', value: 'not-ready' },
     ...CONTROL_IDS.map((id) => ({ label: `Failing or warning: ${id} ${CONTROL_NAMES[id]}`, value: id }))
   ];
-  const latestSeal = view?.seals[0];
+  const baseline = view?.seals.find((s) => s.sealId === baselineId) ?? view?.seals[0];
+  const sealOptions = (view?.seals ?? []).map((s) => ({
+    label: `${formatLocal(s.sealedAt, timeZone)} · ${s.sealedBy.displayName} · ${shortHash(s.sha256)}`,
+    value: s.sealId
+  }));
+  const pickAndRun = (run: (sealId: string) => void) => (sealId: string) => {
+    setBaselineId(sealId);
+    run(sealId);
+  };
 
   return (
     <Stack space="space.300">
@@ -503,18 +538,34 @@ const App = () => {
             <Button appearance="primary" onClick={seal} isDisabled={!view.canSeal || busy !== null || loading}>
               {busy === 'seal' ? 'Sealing…' : 'Seal evidence pack'}
             </Button>
-            <Button onClick={() => checkDrift()} isDisabled={!latestSeal || busy !== null || loading}>
-              {busy === 'drift' ? 'Checking…' : 'Check drift'}
+            <Button onClick={() => exportPack()} isDisabled={busy !== null || loading}>
+              {busy === 'export' ? 'Preparing…' : 'Export current evidence'}
             </Button>
-            <Button onClick={() => exportPack(latestSeal?.sealId)} isDisabled={busy !== null || loading}>
-              {busy === 'export' ? 'Preparing…' : latestSeal ? 'Export latest seal' : 'Export current evidence'}
-            </Button>
-            {latestSeal && (
-              <Text size="small" color="color.text.subtle">
-                Last sealed {formatLocal(latestSeal.sealedAt, timeZone)} by {latestSeal.sealedBy.displayName}
-              </Text>
-            )}
           </Inline>
+          {baseline && (
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Text size="small" weight="medium">
+                Baseline seal
+              </Text>
+              <Box xcss={xcss({ width: '380px' })}>
+                <Select
+                  inputId="baseline"
+                  options={sealOptions}
+                  value={sealOptions.find((o) => o.value === baseline.sealId) ?? null}
+                  onChange={(option: { value: string } | null) => option && setBaselineId(option.value)}
+                />
+              </Box>
+              <Button onClick={() => checkDrift(baseline.sealId)} isDisabled={busy !== null || loading}>
+                {busy === 'drift' ? 'Checking…' : 'Check drift'}
+              </Button>
+              <Button onClick={() => exportPack(baseline.sealId)} isDisabled={busy !== null || loading}>
+                Export this seal
+              </Button>
+              <Text size="small" color="color.text.subtle">
+                Sealed {formatLocal(baseline.sealedAt, timeZone)} by {baseline.sealedBy.displayName}
+              </Text>
+            </Inline>
+          )}
           {!view.canSeal && (
             <Text size="small" color="color.text.subtle">
               Only project administrators and Jira administrators can seal. You can view, check drift and export.
@@ -543,7 +594,13 @@ const App = () => {
 
           <Stack space="space.150">
             <Heading size="small">Sealed evidence packs</Heading>
-            <SealsTable seals={view.seals} timeZone={timeZone} busy={busy !== null} onDrift={checkDrift} onExport={exportPack} />
+            <SealsTable
+              seals={view.seals}
+              timeZone={timeZone}
+              busy={busy !== null}
+              onDrift={pickAndRun(checkDrift)}
+              onExport={pickAndRun(exportPack)}
+            />
           </Stack>
 
           <Inline space="space.100" alignBlock="center" shouldWrap>

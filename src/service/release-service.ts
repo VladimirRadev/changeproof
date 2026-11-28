@@ -7,11 +7,11 @@ import { summarizeDrift, type DriftSummary } from '../core/drift';
 import { evaluateRelease } from '../core/evaluate';
 import { exportPack, type ExportFiles } from '../core/export';
 import { checkProjectKey } from '../core/ids';
-import { buildPackSnapshot, diffPacks, fingerprintPack, type PackSnapshot, type PackSummary } from '../core/pack';
+import { buildPackSnapshot, diffPacks, filterPack, fingerprintPack, type PackSnapshot, type PackSummary } from '../core/pack';
 import type { Policy } from '../core/policy';
 import type { ReleaseEvaluation } from '../core/types';
 import type { JiraApi, JiraProjectApi } from '../jira/api';
-import { fetchReleaseRecords } from '../jira/fetch';
+import { fetchReleaseRecords, visibleIssueKeys } from '../jira/fetch';
 import { fetchProjectVersions, findVersion, type ProjectVersion } from '../jira/project';
 import type { PolicySource } from '../shared/panel-contract';
 import type { PolicyReader } from '../storage/policy-store';
@@ -49,8 +49,10 @@ export interface DriftReport {
   /** True for a first-schema seal, whose fingerprint does not cover who sealed it and when. */
   legacy?: boolean;
   drift: DriftSummary | null;
-  /** Evidence-only fingerprints, comparable with each other: the sealed evidence and the current one. */
+  /** Evidence-only fingerprints, comparable with each other: the sealed evidence (as the viewer may see it) and the current one. */
   sealedEvidenceSha256?: string;
+  /** Sealed work items the viewer cannot see in Jira; they are left out of the comparison. */
+  hiddenCount?: number;
   currentSha256: string;
   current: PackSummary;
   evaluatedAt: string;
@@ -113,6 +115,13 @@ export function createReleaseService(deps: ReleaseServiceDeps) {
     };
   }
 
+  /** The sealed pack restricted to the work items the viewer can see now, and how many were left out. */
+  async function asViewerSees(snapshot: PackSnapshot): Promise<{ snapshot: PackSnapshot; hiddenCount: number }> {
+    const visible = await visibleIssueKeys(deps.jira, snapshot.changes.map((c) => c.key));
+    const shown = filterPack(snapshot, visible);
+    return { snapshot: shown, hiddenCount: snapshot.changes.length - shown.changes.length };
+  }
+
   async function loadSeal(projectKey: string, target: ProjectVersion, sealId: string | undefined): Promise<LoadedSeal> {
     const id = sealId ?? (await deps.seals.latest(projectKey, target.id))?.sealId;
     if (!id) throw new NoSealError(`Version ${target.name} of ${projectKey} has no sealed evidence pack yet.`);
@@ -160,12 +169,14 @@ export function createReleaseService(deps: ReleaseServiceDeps) {
         elapsedMs: evidence.elapsedMs
       };
       if (!loaded.verified) return { ...base, verified: false, problem: loaded.problem, drift: null };
+      const sealed = await asViewerSees(loaded.snapshot);
       return {
         ...base,
         verified: true,
         legacy: loaded.legacy,
-        sealedEvidenceSha256: fingerprintPack(loaded.snapshot),
-        drift: summarizeDrift(diffPacks(loaded.snapshot, evidence.snapshot))
+        hiddenCount: sealed.hiddenCount,
+        sealedEvidenceSha256: fingerprintPack(sealed.snapshot),
+        drift: summarizeDrift(diffPacks(sealed.snapshot, evidence.snapshot))
       };
     },
 
@@ -179,12 +190,14 @@ export function createReleaseService(deps: ReleaseServiceDeps) {
       const loaded = await loadSeal(key, target, sealId);
       if (!loaded.verified) throw new SealIntegrityError(loaded.problem);
       const { meta } = loaded;
+      const shown = await asViewerSees(loaded.snapshot);
       const files = exportPack({
-        snapshot: loaded.snapshot,
+        snapshot: shown.snapshot,
         seal: { sealId: meta.sealId, sha256: meta.sha256, sealedAt: meta.sealedAt, sealedBy: meta.sealedBy },
         generatedAt: deps.now(),
         siteUrl,
-        sealedJson: loaded.json
+        // Only a complete pack is the exact sealed text; a filtered one is new canonical JSON with its own SHA-256.
+        ...(shown.hiddenCount === 0 ? { sealedJson: loaded.json } : { hiddenCount: shown.hiddenCount })
       });
       return { ...files, source: 'sealed', seal: meta };
     }

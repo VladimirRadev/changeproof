@@ -8,7 +8,8 @@ import {
   mapLimit,
   MAX_RELEASE_ISSUES,
   PageLimitError,
-  ReleaseTooLargeError
+  ReleaseTooLargeError,
+  visibleIssueKeys
 } from '../../src/jira/fetch';
 import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawSearchPage, RawStatus, RawVersion } from '../../src/jira/raw-types';
 import { fixture, fixtureRecord, FIXTURE_SITE } from '../helpers/fixtures';
@@ -207,5 +208,33 @@ describe('mapLimit', () => {
       if (n === 2) throw new Error('boom');
       return n;
     })).rejects.toThrow('boom');
+  });
+});
+
+describe('visibleIssueKeys (finding 10)', () => {
+  it('asks Jira as the viewer which of the given work items they can see, 100 keys per query', async () => {
+    const queries: SearchRequest[] = [];
+    const keys = Array.from({ length: 150 }, (_, i) => `PAY-${i + 1}`);
+    const { api } = recordedJira({
+      async searchJql(request) {
+        queries.push(request);
+        const asked = /^key in \(([^)]*)\)/.exec(request.jql)![1]!.split(', ');
+        const page = request.nextPageToken ? asked.slice(50) : asked.slice(0, 50);
+        const more = !request.nextPageToken && asked.length > 50;
+        return { issues: page.filter((k) => k !== 'PAY-7').map((key) => ({ key })), ...(more ? { nextPageToken: 'p2' } : { isLast: true }) };
+      }
+    });
+    const visible = await visibleIssueKeys(api, [...keys, 'bad key', 'PAY-1']);
+    expect(visible.size).toBe(149);
+    expect(visible.has('PAY-7')).toBe(false);
+    expect(queries.map((q) => q.jql.split(', ').length)).toEqual([100, 100, 50]);
+    expect(queries[0]!.jql).toMatch(/^key in \(PAY-1, PAY-2, .*PAY-100\) ORDER BY key ASC$/);
+    expect(queries.every((q) => q.maxResults === 100)).toBe(true);
+  });
+
+  it('does not call Jira for an empty list', async () => {
+    const { api, calls } = recordedJira();
+    expect(await visibleIssueKeys(api, [])).toEqual(new Set());
+    expect(calls).toEqual([]);
   });
 });

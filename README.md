@@ -137,7 +137,9 @@ assessment, an approval after release, and an emergency change without follow-up
   entries, so no data leaves the Atlassian platform.
 - **No LLM calls by the app.** No Forge LLM module and no `@forge/llm`. The Rovo agent runs on the site's own Rovo.
 - **Respects Jira permissions.** Every Jira read runs as the person viewing the page or chatting (`asUser`), so nobody
-  sees evidence for work items they cannot open.
+  sees evidence for work items they cannot open. A sealed pack may hold work items a later viewer cannot open: drift
+  and export then ask Jira, as that viewer, which sealed work items they can see, show only those, and say "N sealed
+  work items are hidden from you" (such an export is no longer the exact sealed text, and says so).
 - **Scopes and why:**
   - `read:jira-work`: work items, changelogs, comments, links, versions, statuses, and the permission check for the
     settings page.

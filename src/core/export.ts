@@ -27,12 +27,17 @@ export interface ExportInput {
   siteUrl: string;
   /** For a seal: the exact stored text that the seal's SHA-256 was computed over. */
   sealedJson?: string;
+  /** Sealed work items left out because the viewer cannot see them in Jira. */
+  hiddenCount?: number;
 }
 
 export interface ExportFiles {
   /** File name without extension, e.g. `changeproof-PAY-2.4-sealed-<id>`. */
   baseName: string;
+  /** SHA-256 of `json`. */
   sha256: string;
+  /** Sealed work items left out because the viewer cannot see them. */
+  hiddenCount: number;
   markdown: string;
   csv: string;
   json: string;
@@ -69,7 +74,12 @@ function percent(value: number | null): string {
   return value === null ? 'n/a' : `${value} %`;
 }
 
-function markdownReport({ snapshot, seal, generatedAt, siteUrl }: ExportInput, sha256: string): string {
+export function hiddenSentence(count: number, sealSha256: string): string {
+  const items = count === 1 ? '1 sealed work item is' : `${count} sealed work items are`;
+  return `${items} hidden from you and left out of this export, so its SHA-256 differs from the seal fingerprint ${sealSha256}.`;
+}
+
+function markdownReport({ snapshot, seal, generatedAt, siteUrl, hiddenCount = 0 }: ExportInput, sha256: string): string {
   const { summary, version, policy } = snapshot;
   const list = (values: readonly string[]): string => md(values.join(', ')) || '(none)';
   const lines: string[] = [];
@@ -82,12 +92,17 @@ function markdownReport({ snapshot, seal, generatedAt, siteUrl }: ExportInput, s
       ? `- Sealed ${formatUtc(seal.sealedAt)} by ${md(seal.sealedBy.displayName)} (account ${md(seal.sealedBy.accountId)}), seal ${md(seal.sealId)}`
       : `- Not sealed: current evidence generated ${formatUtc(generatedAt)}.`
   );
-  lines.push(
-    seal
-      ? `- SHA-256 of the sealed JSON: \`${sha256}\` (covers the evidence, who sealed it and when; run \`sha256sum\` on the JSON export to check it)`
-      : `- SHA-256 of the canonical JSON: \`${sha256}\` (run \`sha256sum\` on the JSON export to check it)`,
-    ''
-  );
+  if (seal && hiddenCount > 0) {
+    lines.push(`- ${hiddenSentence(hiddenCount, seal.sha256)}`);
+    lines.push(`- SHA-256 of the canonical JSON of this export: \`${sha256}\``, '');
+  } else {
+    lines.push(
+      seal
+        ? `- SHA-256 of the sealed JSON: \`${sha256}\` (covers the evidence, who sealed it and when; run \`sha256sum\` on the JSON export to check it)`
+        : `- SHA-256 of the canonical JSON: \`${sha256}\` (run \`sha256sum\` on the JSON export to check it)`,
+      ''
+    );
+  }
 
   lines.push('## Summary', '', '| Measure | Value |', '| --- | --- |');
   lines.push(`| Audit-ready | ${summary.auditReady} of ${summary.total} (${percent(summary.auditReadyPercent)}) |`);
@@ -187,6 +202,7 @@ export function exportPack(input: ExportInput): ExportFiles {
   return {
     baseName: ['changeproof', fileSafe(projectKey), fileSafe(version.name), suffix].filter(Boolean).join('-'),
     sha256,
+    hiddenCount: input.hiddenCount ?? 0,
     markdown: markdownReport(input, sha256),
     csv: csvTable(input),
     json

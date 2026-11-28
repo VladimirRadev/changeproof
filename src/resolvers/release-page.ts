@@ -113,12 +113,12 @@ export async function exportPackFiles(deps: ReleasePageDeps, ctx: PageContext, v
   const { projectKey } = ctx;
   if (!projectKey) return NO_PROJECT;
   return run(deps, `exporting ${projectKey} version ${versionId}`, async () => {
-    const { source, baseName, sha256, markdown, csv, json } = await deps.service.exportFiles(
+    const { source, baseName, sha256, hiddenCount, markdown, csv, json } = await deps.service.exportFiles(
       projectKey,
       versionId,
       await siteUrlOf(deps),
       sealId
     );
-    return { ok: true as const, files: { source, baseName, sha256, markdown, csv, json } };
+    return { ok: true as const, files: { source, baseName, sha256, hiddenCount, markdown, csv, json } };
   });
 }

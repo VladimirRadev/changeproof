@@ -24,6 +24,56 @@ function setup(overrides: Partial<ReleaseServiceDeps> = {}) {
   return { kv, deps, service: createReleaseService(deps) };
 }
 
+describe('sealed packs for a viewer who cannot see every sealed work item (finding 10)', () => {
+  async function sealedThenViewedBy(visible: string[]) {
+    const kv = memoryKv();
+    const seals = createSealStore(kv);
+    const common = { policies: async () => ({ policy: resolvePolicy(), source: 'default' as const }), seals, now: () => '2026-11-29T00:00:00.000Z', clock: () => 0 };
+    const admin = createReleaseService({ ...common, jira: fakeJira() });
+    const { seal } = await admin.seal('CPT', '1.0', FIXTURE_SITE, sealer);
+    // The viewer's JQL search over the version returns only what they may see, too.
+    const viewerJira = fakeJira(
+      {
+        async searchJql(request) {
+          const byKey = /^key in \(([^)]*)\)/.exec(request.jql);
+          if (byKey) return { issues: byKey[1]!.split(', ').filter((k) => visible.includes(k)).map((key) => ({ key })), isLast: true };
+          const page = await fakeJira().searchJql(request);
+          return { ...page, issues: (page.issues ?? []).filter((i) => visible.includes(i.key ?? '')) };
+        }
+      },
+      new Set(visible)
+    );
+    return { seal, viewer: createReleaseService({ ...common, jira: viewerJira }) };
+  }
+
+  it('drift compares only visible work items and says how many sealed ones are hidden', async () => {
+    const { seal, viewer } = await sealedThenViewedBy(['CPT-1']);
+    const report = await viewer.drift('CPT', '1.0', FIXTURE_SITE, seal.sealId);
+    expect(report.hiddenCount).toBe(1);
+    expect(report.drift).toMatchObject({ identical: true, removed: [] });
+  });
+
+  it('a sealed export leaves out hidden work items and says its SHA-256 differs from the seal', async () => {
+    const { seal, viewer } = await sealedThenViewedBy(['CPT-1']);
+    const files = await viewer.exportFiles('CPT', '1.0', FIXTURE_SITE, seal.sealId);
+    expect(files.hiddenCount).toBe(1);
+    expect(files.json).not.toContain('CPT-2');
+    expect(files.csv).not.toContain('CPT-2');
+    expect(files.markdown).not.toContain('CPT-2');
+    expect(files.markdown).toContain(
+      `1 sealed work item is hidden from you and left out of this export, so its SHA-256 differs from the seal fingerprint ${seal.sha256}.`
+    );
+    expect(files.sha256).not.toBe(seal.sha256);
+  });
+
+  it('a viewer who sees everything gets the exact sealed text', async () => {
+    const { seal, viewer } = await sealedThenViewedBy(['CPT-1', 'CPT-2']);
+    const files = await viewer.exportFiles('CPT', '1.0', FIXTURE_SITE, seal.sealId);
+    expect(files.hiddenCount).toBe(0);
+    expect(files.sha256).toBe(seal.sha256);
+  });
+});
+
 describe('release service', () => {
   it('lists the versions of a project in picker order', async () => {
     const { service } = setup();

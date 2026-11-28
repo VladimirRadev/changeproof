@@ -8,14 +8,15 @@ import { canonicalJson } from './canonical-json';
 import { compareIssueKeys } from './evaluate';
 import { sha256 } from './hash';
 import type { Policy } from './policy';
-import type {
-  ChangeEvaluation,
-  ControlId,
-  ControlStatus,
-  Person,
-  ReleaseEvaluation,
-  StatusCounts,
-  Verdict
+import {
+  CONTROL_IDS,
+  type ChangeEvaluation,
+  type ControlId,
+  type ControlStatus,
+  type Person,
+  type ReleaseEvaluation,
+  type StatusCounts,
+  type Verdict
 } from './types';
 
 export const PACK_SCHEMA = 'changeproof.evidence-pack/1' as const;
@@ -124,6 +125,33 @@ export function buildPackSnapshot({ projectKey, version, policy, release }: Buil
     },
     changes: release.changes.map(packEntry).sort((a, b) => compareIssueKeys(a.key, b.key))
   };
+}
+
+const emptyCounts = (): StatusCounts => ({ PASS: 0, FAIL: 0, WARN: 0, NA: 0 });
+
+/** The release counts of a list of entries, computed exactly as evaluateRelease computes them. */
+function summarizeEntries(changes: readonly PackEntry[]): PackSummary {
+  const perControl = Object.fromEntries(CONTROL_IDS.map((id) => [id, emptyCounts()])) as Record<ControlId, StatusCounts>;
+  for (const entry of changes) for (const control of entry.controls) perControl[control.id][control.status] += 1;
+  const auditReady = changes.filter((c) => c.verdict === 'AUDIT_READY').length;
+  return {
+    total: changes.length,
+    auditReady,
+    auditReadyPercent: changes.length === 0 ? null : Math.round((100 * auditReady) / changes.length),
+    sodViolations: perControl.C2.FAIL,
+    editsAfterApproval: perControl.C4.FAIL,
+    perControl
+  };
+}
+
+/**
+ * The pack as a viewer may see it: only the work items in `visible`, with the summary
+ * counted again over them. Returns the pack itself when nothing is hidden.
+ */
+export function filterPack(snapshot: PackSnapshot, visible: ReadonlySet<string>): PackSnapshot {
+  if (snapshot.changes.every((c) => visible.has(c.key))) return snapshot;
+  const changes = snapshot.changes.filter((c) => visible.has(c.key));
+  return { ...snapshot, summary: summarizeEntries(changes), changes };
 }
 
 /** Fingerprint of the evidence alone: equal for equal evidence, whenever and by whom it is evaluated. */
