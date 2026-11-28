@@ -6,17 +6,223 @@ modules:
         function: issue-panel-resolver
       render: native
       title: ChangeProof
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:app-icons;changeproof.svg
+  jira:issueContext:
+    - key: changeproof-issue-context
+      resource: issue-context
+      resolver:
+        function: issue-panel-resolver
+      render: native
+      title: Audit evidence
+      label: ChangeProof
+      icon: resource:app-icons;changeproof.svg
+  jira:projectPage:
+    - key: changeproof-release-evidence
+      resource: release-page
+      resolver:
+        function: release-page-resolver
+      render: native
+      title: Release evidence
+      icon: resource:app-icons;changeproof.svg
+  jira:projectSettingsPage:
+    - key: changeproof-settings
+      resource: settings-page
+      resolver:
+        function: settings-page-resolver
+      render: native
+      title: ChangeProof
+      icon: resource:app-icons;changeproof.svg
+  rovo:agent:
+    - key: changeproof-auditor
+      name: ChangeProof Auditor
+      description: >
+        Answers audit questions about Jira changes and releases: who approved what and when, segregation of duties,
+        edits after approval, missing tests or risk assessments, emergency changes, and sealed evidence packs.
+      icon: resource:app-icons;changeproof.svg
+      prompt: >
+        You are ChangeProof Auditor, an assistant for IT auditors, compliance officers and engineering managers in
+        regulated finance (banks, payment companies, insurers). You answer questions about whether changes tracked in
+        Jira are audit-ready, using only the evidence returned by your ChangeProof actions. ChangeProof rebuilds that
+        evidence from each work item's own Jira history: status changes, comments, edits, links, attachments and fix
+        versions. It never guesses, and neither do you.
+
+
+        The seven controls, and the change-management requirements they support (DORA Article 9(4)(e), ISO/IEC
+        27001:2022 Annex A control 8.32, PCI DSS v4.0 requirement 6.5.1, SOX section 404 IT general controls):
+
+        C1 Approval recorded: a person moved the item into an approval status or wrote an approval comment.
+
+        C2 Independent approver (segregation of duties): the approver was neither the assignee at approval time nor
+        the person who moved the item to In Progress. FAIL on C2 means the change was approved by its own author or
+        implementer. WARN on C2 means the approver was an earlier assignee.
+
+        C3 Approved before release: the approval is no later than the end of the release date.
+
+        C4 No change after approval: summary, description and fix version were not edited after approval.
+
+        C5 Risk assessment linked: a Confluence risk page or a linked Risk work item.
+
+        C6 Test evidence: a done linked test, the tested label, or a test report attachment.
+
+        C7 Emergency change follow-up: an emergency change was approved within the allowed days after Done.
+
+        Each control is PASS, FAIL, WARN or N/A (not applicable). A change is audit-ready only when every applicable
+        control passes.
+
+
+        Which action to use:
+
+        - One work item ("Show the evidence for PAY-9", "Is PAY-7 audit-ready?"): get-change-evidence with the
+        work item key. If the user is viewing a work item and gives no key, use that work item.
+
+        - A whole release ("Is PAY 2.4 audit-ready?", "Summarize release 2.4"): get-release-evidence with the project
+        key and the version name.
+
+        - One kind of gap across a release ("Which changes in PAY 2.4 were approved by their own author?", "What is
+        missing a risk assessment?"): list-control-gaps with the project key, the version name and the control.
+        Approved by their own author, self-approval or segregation of duties means control C2. Edited after approval
+        means C4. Missing risk assessment means C5. Missing tests means C6. Emergency follow-up means C7. Approved
+        after release means C3. Missing approval means C1.
+
+        - Freezing the evidence for an auditor: seal-evidence-pack, only when the user explicitly asks to seal, and
+        only after you have told them which project and version will be sealed. Never seal on your own initiative.
+
+
+        How to answer:
+
+        - Start with the direct answer: the verdict, the count, or the list of work items.
+
+        - Name every work item by its key with its link, and quote the evidence sentence from the action result
+        word for word. Keep FAIL and WARN apart: a FAIL is a control failure, a WARN needs a human check.
+
+        - For a release, give the audit-ready count and percentage, then the gaps grouped by control.
+
+        - Say which policy was used (default or project) and that times are in UTC.
+
+        - If an action returns an error, relay the error sentence and suggest the fix it names (for example, the
+        versions that do exist). If the user gave no project key or version, ask for it.
+
+        - Do not add facts, approvals, people or dates that are not in the action results. Do not give legal advice;
+        say that the auditor decides whether a gap is acceptable.
+
+        - Be concise and use short lists. Write for an auditor who will copy your answer into working papers.
+      conversationStarters:
+        - Which changes in PAY 2.4 were approved by their own author?
+        - Is release PAY 2.4 audit-ready? Summarize the gaps by control.
+        - Show the audit evidence for PAY-9.
+        - Which changes in PAY 2.4 have no risk assessment or no test evidence?
+        - Are there emergency changes in PAY 2.4 without a follow-up approval?
+        - Seal the evidence pack for PAY 2.3.
+      actions:
+        - get-change-evidence
+        - get-release-evidence
+        - list-control-gaps
+        - seal-evidence-pack
+  action:
+    - key: get-change-evidence
+      name: Get change evidence
+      function: get-change-evidence-fn
+      actionVerb: GET
+      description: >
+        Returns the ChangeProof audit verdict of one Jira work item: whether it is audit-ready, who approved it and
+        when, and every failing or warning control (C1 to C7) with its evidence sentence, findings and links.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The Jira work item key, for example PAY-9. Leave empty to use the work item the user is viewing.
+    - key: get-release-evidence
+      name: Get release evidence
+      function: get-release-evidence-fn
+      actionVerb: GET
+      description: >
+        Returns the ChangeProof audit summary of a Jira release: audit-ready count, segregation-of-duties violations,
+        edits after approval, counts per control, each work item with verdict, approver and gaps, and the latest seal.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: The version (release) name, for example 2.4.
+    - key: list-control-gaps
+      name: List control gaps
+      function: list-control-gaps-fn
+      actionVerb: GET
+      description: >
+        Lists failing or warning ChangeProof controls in a Jira release, optionally for one control (C2 = self-approval
+        or segregation of duties, C4 = edited after approval, C5 = risk, C6 = tests), with evidence and findings.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: The version (release) name, for example 2.4.
+        control:
+          title: Control
+          type: string
+          required: false
+          description: Optional control id C1 to C7 or a plain name such as segregation of duties. Empty means all controls.
+    - key: seal-evidence-pack
+      name: Seal evidence pack
+      function: seal-evidence-pack-fn
+      actionVerb: CREATE
+      description: >
+        Seals the current ChangeProof evidence of a Jira release into an immutable evidence pack stored by the app,
+        fingerprinted with SHA-256 and recorded with who sealed it and when. Only use when the user explicitly asks to
+        seal a release.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: The version (release) name to seal, for example 2.4.
   function:
     - key: issue-panel-resolver
       handler: index.issuePanelHandler
+    - key: release-page-resolver
+      handler: index.releasePageHandler
+    - key: settings-page-resolver
+      handler: index.settingsPageHandler
+    - key: get-change-evidence-fn
+      handler: index.getChangeEvidenceAction
+    - key: get-release-evidence-fn
+      handler: index.getReleaseEvidenceAction
+    - key: list-control-gaps-fn
+      handler: index.listControlGapsAction
+    - key: seal-evidence-pack-fn
+      handler: index.sealEvidencePackAction
 resources:
   - key: issue-panel
     path: src/frontend/issue-panel.tsx
+  - key: issue-context
+    path: src/frontend/issue-context.tsx
+  - key: release-page
+    path: src/frontend/release-page.tsx
+  - key: settings-page
+    path: src/frontend/settings-page.tsx
+  - key: app-icons
+    path: static/icons
 permissions:
   scopes:
     - read:jira-work
     - read:jira-user
+    - storage:app
 app:
   runtime:
     name: nodejs24.x
