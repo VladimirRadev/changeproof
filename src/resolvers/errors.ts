@@ -1,6 +1,6 @@
 /** Turns any failure into one plain sentence for the person using the page. */
 import { JiraApiError } from '../jira/api';
-import { ReleaseTooLargeError } from '../jira/fetch';
+import { PageLimitError, ReleaseTooLargeError } from '../jira/fetch';
 import { VersionNotFoundError } from '../jira/project';
 import { NoSealError, SealIntegrityError } from '../service/release-service';
 
@@ -15,7 +15,8 @@ export function describeError(error: unknown): string {
     error instanceof VersionNotFoundError ||
     error instanceof NoSealError ||
     error instanceof SealIntegrityError ||
-    error instanceof ReleaseTooLargeError
+    error instanceof ReleaseTooLargeError ||
+    error instanceof PageLimitError
   ) {
     return error.message;
   }

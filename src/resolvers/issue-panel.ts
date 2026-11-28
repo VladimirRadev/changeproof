@@ -6,7 +6,7 @@
  */
 import { evaluateChange } from '../core/evaluate';
 import { JiraApiError, type JiraApi, type JiraProjectApi } from '../jira/api';
-import { fetchChangeRecord } from '../jira/fetch';
+import { fetchChangeRecord, PageLimitError } from '../jira/fetch';
 import { fetchSiteUrl } from '../jira/project';
 import type { PanelResponse } from '../shared/panel-contract';
 import type { PolicyReader } from '../storage/policy-store';
@@ -28,8 +28,10 @@ function describeFailure(error: unknown): string {
   if (error instanceof JiraApiError) {
     if (error.status === 401 || error.status === 403) return 'You do not have permission to read the history of this work item.';
     if (error.status === 404) return 'This work item was not found, or you cannot see it.';
+    if (error.status === 429) return 'Jira is rate-limiting requests right now. Try Refresh in a minute.';
     return `Jira answered HTTP ${error.status} while ChangeProof read this work item. Try Refresh in a moment.`;
   }
+  if (error instanceof PageLimitError) return error.message;
   return 'ChangeProof could not evaluate this work item. Try Refresh; if it keeps failing, check the app logs.';
 }
 

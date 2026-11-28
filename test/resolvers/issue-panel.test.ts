@@ -77,6 +77,22 @@ describe('loadChangeEvidence', () => {
     expect(log).toHaveBeenCalledOnce();
   });
 
+  it('says plainly when Jira rate-limits or a history is too long to read in full (finding 15)', async () => {
+    const limited: JiraApi & JiraProjectApi = { ...jira, getIssue: async () => { throw new JiraApiError(429, 'issue CPT-1', ''); } };
+    expect(await loadChangeEvidence(deps({ jira: limited }), request)).toEqual({
+      ok: false,
+      error: 'Jira is rate-limiting requests right now. Try Refresh in a minute.'
+    });
+    const endless: JiraApi & JiraProjectApi = {
+      ...jira,
+      getChangelogPage: async (_key, startAt) => ({ isLast: false, values: [{ id: String(startAt), created: '2026-11-05T10:00:00.000Z' }] })
+    };
+    expect(await loadChangeEvidence(deps({ jira: endless }), request)).toEqual({
+      ok: false,
+      error: 'The changelog of CPT-1 has more than 200 pages; ChangeProof stopped instead of reading part of it.'
+    });
+  });
+
   it('reports an unexpected failure without leaking internals', async () => {
     const failing: JiraApi & JiraProjectApi = { ...jira, getStatuses: async () => { throw new TypeError('x is undefined'); } };
     expect(await loadChangeEvidence(deps({ jira: failing }), request)).toEqual({

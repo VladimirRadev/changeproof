@@ -17,7 +17,8 @@ export function createForgeKvs(): KeyValueStore {
     async listByPrefix<T>(prefix: string) {
       const entries: { key: string; value: T }[] = [];
       let cursor: string | undefined;
-      for (let page = 0; page < MAX_PAGES; page++) {
+      for (let page = 0; ; page++) {
+        if (page >= MAX_PAGES) throw new Error(`Forge storage listing of ${prefix} has more than ${MAX_PAGES} pages; stopped instead of returning part of it.`);
         let query = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(PAGE_SIZE);
         if (cursor) query = query.cursor(cursor);
         const result = await query.getMany<T>();

@@ -27,7 +27,15 @@ export const ISSUE_FIELDS: readonly string[] = [
 const PAGE_SIZE = 100;
 const SEARCH_PAGE_SIZE = 50;
 /** Hard stop against a misbehaving API: 200 pages x 100 entries. */
-const MAX_PAGES = 200;
+export const MAX_PAGES = 200;
+
+/** Thrown instead of evaluating partial history when a paged read does not end within MAX_PAGES. */
+export class PageLimitError extends Error {
+  constructor(what: string) {
+    super(`${what} more than ${MAX_PAGES} pages; ChangeProof stopped instead of reading part of it.`);
+    this.name = 'PageLimitError';
+  }
+}
 
 export interface FetchOptions {
   /** Site base URL, e.g. `https://acme.atlassian.net`, used for evidence links. */
@@ -53,11 +61,11 @@ async function readChangelog(api: JiraApi, key: string): Promise<RawHistory[]> {
     const result = await api.getChangelogPage(key, startAt, PAGE_SIZE);
     const values = result.values ?? [];
     all.push(...values);
-    if (result.isLast === true || values.length === 0) break;
+    if (result.isLast === true || values.length === 0) return all;
     startAt += values.length;
-    if (result.total !== undefined && startAt >= result.total) break;
+    if (result.total !== undefined && startAt >= result.total) return all;
   }
-  return all;
+  throw new PageLimitError(`The changelog of ${key} has`);
 }
 
 async function readComments(api: JiraApi, key: string): Promise<RawComment[]> {
@@ -68,9 +76,9 @@ async function readComments(api: JiraApi, key: string): Promise<RawComment[]> {
     const comments = result.comments ?? [];
     all.push(...comments);
     startAt += comments.length;
-    if (comments.length === 0 || result.total === undefined || startAt >= result.total) break;
+    if (comments.length === 0 || result.total === undefined || startAt >= result.total) return all;
   }
-  return all;
+  throw new PageLimitError(`The comments of ${key} have`);
 }
 
 function versionDetails(session: FetchSession, id: string): Promise<FixVersion> {
@@ -174,7 +182,8 @@ export async function fetchReleaseRecords(
 
   const issues: RawIssue[] = [];
   let nextPageToken: string | undefined;
-  for (let page = 0; page < MAX_PAGES; page++) {
+  for (let page = 0; ; page++) {
+    if (page >= MAX_PAGES) throw new PageLimitError('The search for the work items of this version has');
     const result = await api.searchJql({
       jql,
       fields: ISSUE_FIELDS,

@@ -1,10 +1,12 @@
 /**
  * JiraApi over Forge: every call runs as the viewing user (`api.asUser()`), so Jira
  * applies that user's permissions. Paths are built with `route` so parameters are
- * escaped and `forge lint` can check the scopes of each endpoint.
+ * escaped and `forge lint` can check the scopes of each endpoint. Every call is retried
+ * on HTTP 429 and 503 (see retry.ts).
  */
 import api, { route, type APIResponse } from '@forge/api';
 import { JiraApiError, type JiraApi, type JiraProjectApi } from './api';
+import { withRetry } from './retry';
 import type {
   RawChangelogPage,
   RawCommentPage,
@@ -29,7 +31,8 @@ async function readJson<T>(response: APIResponse, operation: string): Promise<T>
 const JSON_HEADERS = { Accept: 'application/json' };
 
 export function createForgeJiraApi(): JiraApi & JiraProjectApi {
-  const jira = api.asUser();
+  const user = api.asUser();
+  const jira = { requestJira: (...args: Parameters<typeof user.requestJira>) => withRetry(() => user.requestJira(...args)) };
   return {
     async getIssue(key, fields) {
       const response = await jira.requestJira(route`/rest/api/3/issue/${key}?fields=${fields.join(',')}`, {

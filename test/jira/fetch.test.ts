@@ -7,6 +7,7 @@ import {
   ISSUE_FIELDS,
   mapLimit,
   MAX_RELEASE_ISSUES,
+  PageLimitError,
   ReleaseTooLargeError
 } from '../../src/jira/fetch';
 import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawSearchPage, RawStatus, RawVersion } from '../../src/jira/raw-types';
@@ -96,6 +97,24 @@ describe('fetchChangeRecord', () => {
     expect(record.history).toEqual([]);
   });
 
+  it('throws a clear error instead of silently stopping at the page limit (finding 15)', async () => {
+    const endless = recordedJira({
+      async getChangelogPage(_key, startAt) {
+        return { startAt, maxResults: 100, isLast: false, values: [{ id: String(startAt), created: '2026-11-05T10:00:00.000Z', items: [] }] };
+      }
+    });
+    await expect(fetchChangeRecord(endless.api, 'CPT-2', { siteUrl: FIXTURE_SITE })).rejects.toThrow(PageLimitError);
+    await expect(fetchChangeRecord(endless.api, 'CPT-2', { siteUrl: FIXTURE_SITE })).rejects.toThrow(
+      'The changelog of CPT-2 has more than 200 pages; ChangeProof stopped instead of reading part of it.'
+    );
+    const comments = recordedJira({
+      async getCommentPage(_key, startAt) {
+        return { startAt, total: 1_000_000, comments: [{ id: String(startAt), created: '2026-11-05T10:00:00.000Z', body: 'x' }] };
+      }
+    });
+    await expect(fetchChangeRecord(comments.api, 'CPT-2', { siteUrl: FIXTURE_SITE })).rejects.toThrow('The comments of CPT-2 have more than 200 pages');
+  });
+
   it('passes a Jira error through with its status', async () => {
     const { api } = recordedJira({
       async getIssue() {
@@ -119,6 +138,19 @@ describe('fetchReleaseRecords', () => {
     expect(calls.filter((c) => c === 'statuses')).toHaveLength(1);
     expect(calls.filter((c) => c === 'version 10000')).toHaveLength(1);
     expect(calls.some((c) => c.startsWith('issue '))).toBe(false);
+  });
+
+  it('throws a clear error when the search never ends', async () => {
+    let page = 0;
+    const { api } = recordedJira({
+      async searchJql() {
+        page += 1;
+        return { issues: [], nextPageToken: `t${page}`, isLast: false };
+      }
+    });
+    await expect(fetchReleaseRecords(api, { projectKey: 'CPT', version: { id: '10000' } }, { siteUrl: FIXTURE_SITE })).rejects.toThrow(
+      'The search for the work items of this version has more than 200 pages'
+    );
   });
 
   it('stops with a clear error instead of reading a release larger than the limit', async () => {
