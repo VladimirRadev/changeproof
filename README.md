@@ -84,12 +84,13 @@ trailing newline, `sha256sum <file>.json` prints the seal's SHA-256.
 
 ## Rovo agent "ChangeProof Auditor"
 
-Open Rovo chat on a site where the app is installed, choose **Agents → ChangeProof Auditor**, and try a starter:
+Open Rovo chat on a site where the app is installed, choose **Agents → ChangeProof Auditor**, and try a starter, or
+ask with your own project key and version:
 
-- "Which changes in PAY 2.4 were approved by their own author?"
-- "Is release PAY 2.4 audit-ready? Summarize the gaps by control."
-- "Show the audit evidence for PAY-9."
-- "Seal the evidence pack for PAY 2.3."
+- "Is my next release audit-ready? Summarize the gaps by control." (the agent asks for the project and version)
+- "Which changes in TRY 1.0 were approved by their own author?"
+- "Show the audit evidence for the work item I am viewing."
+- "Seal the evidence pack for TRY 1.0." (project and Jira administrators only)
 
 Actions: `get-change-evidence` (one work item), `get-release-evidence` (one version), `list-control-gaps` (one version,
 optionally one control) and `seal-evidence-pack` (a CREATE action, so Rovo asks the user to confirm before sealing).

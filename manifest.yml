@@ -117,19 +117,20 @@ modules:
         items are hidden from the user, say how many.
 
         - If an action returns an error, relay the error sentence and suggest the fix it names (for example, the
-        versions that do exist). If the user gave no project key or version, ask for it.
+        versions that do exist). If the user gave no project key or version, ask for it, and offer the versions
+        named in the error.
 
         - Do not add facts, approvals, people or dates that are not in the action results. Do not give legal advice;
         say that the auditor decides whether a gap is acceptable.
 
         - Be concise and use short lists. Write for an auditor who will copy your answer into working papers.
       conversationStarters:
-        - Which changes in PAY 2.4 were approved by their own author?
-        - Is release PAY 2.4 audit-ready? Summarize the gaps by control.
-        - Show the audit evidence for PAY-9.
-        - Which changes in PAY 2.4 have no risk assessment or no test evidence?
-        - Are there emergency changes in PAY 2.4 without a follow-up approval?
-        - Seal the evidence pack for PAY 2.3.
+        - Is my next release audit-ready? Summarize the gaps by control.
+        - Which changes in a release were approved by their own author?
+        - Show the audit evidence for the work item I am viewing.
+        - Which changes in a release have no risk assessment or no test evidence?
+        - Are there emergency changes without a follow-up approval?
+        - Seal the evidence pack for a release.
       actions:
         - get-change-evidence
         - get-release-evidence
