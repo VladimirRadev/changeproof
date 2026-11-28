@@ -1,0 +1,27 @@
+/** Types shared by the project settings page and its resolver. Types only. */
+import type { Policy } from '../core/policy';
+import type { PolicyErrors } from '../core/policy-input';
+import type { PolicySource } from './panel-contract';
+
+export interface SettingsView {
+  projectKey: string;
+  policy: Policy;
+  defaults: Policy;
+  source: PolicySource;
+  updatedAt?: string;
+  updatedBy?: { accountId: string; displayName: string };
+  /** True when the viewer may change the policy (ADMINISTER_PROJECTS). */
+  canEdit: boolean;
+}
+
+export type SettingsResponse = { ok: true; view: SettingsView } | { ok: false; error: string };
+export type SaveSettingsResponse = SettingsResponse | { ok: false; error: string; errors: PolicyErrors };
+
+/** What the form sends: every field as typed (lists as comma-separated text). */
+export type PolicyForm = Partial<Record<keyof Policy, string | boolean | number | string[]>>;
+
+export type SettingsDefs = {
+  getSettings: () => SettingsResponse;
+  saveSettings: (args: { policy: PolicyForm }) => SaveSettingsResponse;
+  resetSettings: () => SettingsResponse;
+};

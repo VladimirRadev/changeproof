@@ -1,0 +1,111 @@
+import { describe, expect, it, vi } from 'vitest';
+import { resolvePolicy } from '../../src/core/policy';
+import { JiraApiError } from '../../src/jira/api';
+import { checkDrift, exportPackFiles, getRelease, listVersions, sealRelease, type ReleasePageDeps } from '../../src/resolvers/release-page';
+import { createReleaseService } from '../../src/service/release-service';
+import { createSealStore } from '../../src/storage/seal-store';
+import { FIXTURE_ACCOUNT, FIXTURE_SITE } from '../helpers/fixtures';
+import { fakeJira, type FakeJira } from '../helpers/fake-jira';
+import { memoryKv } from '../helpers/memory-kv';
+
+function setup(jiraOverrides: Partial<FakeJira> = {}) {
+  const jira = fakeJira(jiraOverrides);
+  const service = createReleaseService({
+    jira,
+    policies: async () => ({ policy: resolvePolicy(), source: 'default' }),
+    seals: createSealStore(memoryKv()),
+    now: () => '2026-11-29T00:00:00.000Z',
+    clock: () => 0
+  });
+  const deps: ReleasePageDeps = { service, jira, log: vi.fn() };
+  return { deps, jira };
+}
+
+const ctx = { projectKey: 'CPT', accountId: FIXTURE_ACCOUNT, siteUrl: FIXTURE_SITE };
+
+describe('release page resolver', () => {
+  it('lists versions of the project in context', async () => {
+    const { deps } = setup();
+    const response = await listVersions(deps, ctx);
+    expect(response.ok && response.versions.map((v) => v.id)).toEqual(['10000', '10001']);
+  });
+
+  it('needs a project in context', async () => {
+    const { deps } = setup();
+    expect(await listVersions(deps, { ...ctx, projectKey: undefined })).toEqual({ ok: false, error: 'Open this page from a Jira project.' });
+    expect(await getRelease(deps, { ...ctx, projectKey: undefined }, '10000')).toMatchObject({ ok: false });
+  });
+
+  it('returns the evaluated release with its seals', async () => {
+    const { deps } = setup();
+    const response = await getRelease(deps, ctx, '10000');
+    if (!response.ok) throw new Error(response.error);
+    expect(response.view.release.total).toBe(2);
+    expect(response.view.seals).toEqual([]);
+    expect(response.view.version.name).toBe('1.0');
+  });
+
+  it('falls back to the site URL from Jira when the page sends none', async () => {
+    const { deps } = setup();
+    const response = await getRelease(deps, { ...ctx, siteUrl: '' }, '10000');
+    expect(response.ok && response.view.release.changes[0]?.url).toBe('https://changeproof-test.atlassian.net/browse/CPT-1');
+  });
+
+  it('seals as the calling user and lists the new seal', async () => {
+    const { deps } = setup();
+    const response = await sealRelease(deps, ctx, '10000');
+    if (!response.ok) throw new Error(response.error);
+    expect(response.seal.sealedBy).toEqual({ accountId: FIXTURE_ACCOUNT, displayName: 'Vladimir Radev' });
+    expect(response.view.seals.map((s) => s.sealId)).toEqual([response.seal.sealId]);
+  });
+
+  it('refuses to seal when the caller cannot be identified', async () => {
+    const { deps } = setup();
+    expect(await sealRelease(deps, { ...ctx, accountId: undefined }, '10000')).toEqual({
+      ok: false,
+      error: 'ChangeProof could not confirm who you are, so it did not seal the pack.'
+    });
+    const other = setup({ getMyself: async () => ({ accountId: 'someone-else', displayName: 'X' }) });
+    expect(await sealRelease(other.deps, ctx, '10000')).toMatchObject({ ok: false, error: expect.stringContaining('could not confirm') });
+  });
+
+  it('checks drift against the latest seal and exports a sealed pack', async () => {
+    const { deps } = setup();
+    const sealed = await sealRelease(deps, ctx, '10000');
+    if (!sealed.ok) throw new Error(sealed.error);
+    const drift = await checkDrift(deps, ctx, '10000');
+    expect(drift.ok && drift.report.drift?.identical).toBe(true);
+    const files = await exportPackFiles(deps, ctx, '10000', sealed.seal.sealId);
+    expect(files.ok && files.files.source).toBe('sealed');
+    expect(files.ok && files.files).not.toHaveProperty('seal');
+    const current = await exportPackFiles(deps, ctx, '10000');
+    expect(current.ok && current.files.source).toBe('current');
+  });
+
+  it('explains errors in plain words and logs them', async () => {
+    const { deps } = setup();
+    expect(await checkDrift(deps, ctx, '10000')).toEqual({ ok: false, error: 'Version 1.0 of CPT has no sealed evidence pack yet.' });
+    expect(await getRelease(deps, ctx, '424242')).toMatchObject({ ok: false, error: expect.stringContaining('was not found in CPT') });
+
+    const denied = setup({
+      searchJql: async () => {
+        throw new JiraApiError(403, 'JQL search', 'forbidden');
+      }
+    });
+    expect(await getRelease(denied.deps, ctx, '10000')).toEqual({
+      ok: false,
+      error: 'You do not have permission to read this project in Jira.'
+    });
+    expect(denied.deps.log).toHaveBeenCalled();
+
+    const broken = setup({
+      getProjectVersions: async () => {
+        throw new TypeError('boom');
+      }
+    });
+    expect(await listVersions(broken.deps, ctx)).toEqual({
+      ok: false,
+      error: 'ChangeProof could not complete this request. Try again; if it keeps failing, check the app logs.'
+    });
+  });
+});
