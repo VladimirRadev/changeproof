@@ -1,0 +1,223 @@
+/**
+ * Rovo action logic, free of Forge imports. Each action returns compact JSON that the
+ * agent can quote: verdicts, failing controls with their evidence sentence, and links.
+ * Failures come back as `{ error }` with one plain sentence. Inputs are only lookups
+ * (keys, version names); the acting user always comes from the Forge context.
+ */
+import { evaluateChange } from '../core/evaluate';
+import { CONTROL_TITLES } from '../core/evidence';
+import { formatUtc } from '../core/time';
+import { CONTROL_IDS, type ControlId, type ControlResult } from '../core/types';
+import type { JiraApi, JiraProjectApi } from '../jira/api';
+import { fetchChangeRecord } from '../jira/fetch';
+import { fetchCurrentUser, fetchSiteUrl } from '../jira/project';
+import { describeError, errorDetail } from '../resolvers/errors';
+import type { ReleaseService } from '../service/release-service';
+import type { PolicyReader } from '../storage/policy-store';
+
+export interface ActionDeps {
+  jira: JiraApi & JiraProjectApi;
+  service: ReleaseService;
+  policies: PolicyReader;
+  now: () => string;
+  log: (message: string, detail?: unknown) => void;
+}
+
+/** What Rovo passes: the action inputs plus, inside Jira, the item or project in view. */
+export interface ActionPayload {
+  issueKey?: unknown;
+  projectKey?: unknown;
+  version?: unknown;
+  control?: unknown;
+  [input: string]: unknown;
+  context?: { jira?: { issueKey?: unknown; projectKey?: unknown } };
+}
+
+export interface ActionContext {
+  accountId?: string;
+}
+
+export type ActionError = { error: string };
+
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/i;
+const PROJECT_KEY = /^[A-Z][A-Z0-9_]*$/i;
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const verdictText = (ready: boolean): string => (ready ? 'Audit-ready' : 'Not audit-ready');
+
+/** Control words people use, checked in this order (C1 last: many phrases mention approval). */
+const CONTROL_WORDS: readonly [ControlId, RegExp][] = [
+  ['C2', /segregation|\bsod\b|independ|self|\bown\b|author|same person/],
+  ['C3', /before release|after release|late approv|approved late|release date|release timing/],
+  ['C4', /edit|changed after|modified|after approval|after sign/],
+  ['C5', /risk/],
+  ['C6', /test/],
+  ['C7', /emergency|hotfix|follow.?up/],
+  ['C1', /approv|sign.?off|unapproved/]
+];
+
+/** `C2`, `2`, `segregation of duties` -> `C2`; empty or `all` -> null; anything else throws. */
+export function parseControl(value: unknown): ControlId | null {
+  const raw = text(value).toLowerCase();
+  if (raw === '' || raw === 'all' || raw === 'any') return null;
+  const id = /^c?([1-7])$/.exec(raw);
+  if (id) return `C${id[1]}` as ControlId;
+  const hit = CONTROL_WORDS.find(([, words]) => words.test(raw));
+  if (hit) return hit[0];
+  const known = CONTROL_IDS.map((c) => `${c} ${CONTROL_TITLES[c]}`).join('; ');
+  throw new RangeError(`Unknown control "${text(value)}". Use one of: ${known}.`);
+}
+
+async function run<T>(deps: ActionDeps, what: string, work: () => Promise<T | ActionError>): Promise<T | ActionError> {
+  try {
+    return await work();
+  } catch (error) {
+    deps.log(`ChangeProof action: ${what} failed`, errorDetail(error));
+    if (error instanceof RangeError) return { error: error.message };
+    return { error: describeError(error) };
+  }
+}
+
+function releaseInputs(payload: ActionPayload): { projectKey: string; version: string } | ActionError {
+  const projectKey = text(payload.projectKey) || text(payload.context?.jira?.projectKey);
+  const version = text(payload.version);
+  if (!PROJECT_KEY.test(projectKey)) return { error: 'Give a Jira project key such as PAY.' };
+  if (version === '') return { error: 'Give a version name such as 2.4.' };
+  return { projectKey: projectKey.toUpperCase(), version };
+}
+
+function gapOf(control: ControlResult) {
+  return {
+    control: control.id,
+    title: control.title,
+    status: control.status,
+    evidence: control.evidence,
+    findings: control.findings,
+    links: control.links.map((l) => l.url)
+  };
+}
+
+export async function getChangeEvidence(deps: ActionDeps, payload: ActionPayload) {
+  const issueKey = (text(payload.issueKey) || text(payload.context?.jira?.issueKey)).toUpperCase();
+  if (!ISSUE_KEY.test(issueKey)) return { error: 'Give a Jira work item key such as PAY-12.' };
+  return run(deps, `get-change-evidence ${issueKey}`, async () => {
+    const siteUrl = await fetchSiteUrl(deps.jira);
+    const record = await fetchChangeRecord(deps.jira, issueKey, { siteUrl });
+    const { policy, source } = await deps.policies(record.projectKey);
+    const evaluation = evaluateChange(record, policy, { asOf: deps.now() });
+    const { approval } = evaluation;
+    return {
+      issue: evaluation.issueKey,
+      summary: evaluation.summary,
+      status: evaluation.status,
+      url: evaluation.url,
+      verdict: verdictText(evaluation.verdict === 'AUDIT_READY'),
+      assignee: evaluation.assignee?.displayName ?? 'Unassigned',
+      approval: approval
+        ? { by: approval.by?.displayName ?? 'unknown', at: formatUtc(approval.atMs), how: approval.source, detail: approval.detail }
+        : null,
+      failing: evaluation.controls.filter((c) => c.status === 'FAIL' || c.status === 'WARN').map(gapOf),
+      passing: evaluation.controls.filter((c) => c.status === 'PASS').map((c) => `${c.id} ${c.title}`),
+      notApplicable: evaluation.controls.filter((c) => c.status === 'NA').map((c) => `${c.id} ${c.title}`),
+      policy: source,
+      checkedAt: formatUtc(evaluation.asOf)
+    };
+  });
+}
+
+export async function getReleaseEvidence(deps: ActionDeps, payload: ActionPayload) {
+  const inputs = releaseInputs(payload);
+  if ('error' in inputs) return inputs;
+  return run(deps, `get-release-evidence ${inputs.projectKey} ${inputs.version}`, async () => {
+    const siteUrl = await fetchSiteUrl(deps.jira);
+    const evidence = await deps.service.evaluate(inputs.projectKey, inputs.version, siteUrl);
+    const latest = (await deps.service.seals(inputs.projectKey, evidence.version.id))[0] ?? null;
+    const { release, version } = evidence;
+    return {
+      project: inputs.projectKey,
+      version: { name: version.name, releaseDate: version.releaseDate, released: version.released },
+      checkedAt: formatUtc(evidence.evaluatedAt),
+      policy: evidence.policySource,
+      summary: {
+        changes: release.total,
+        auditReady: release.auditReady,
+        auditReadyPercent: release.auditReadyPercent,
+        sodViolations: release.sodViolations,
+        editsAfterApproval: release.editsAfterApproval,
+        perControl: release.perControl
+      },
+      changes: release.changes.map((c) => ({
+        issue: c.issueKey,
+        summary: c.summary,
+        url: c.url,
+        verdict: verdictText(c.verdict === 'AUDIT_READY'),
+        assignee: c.assignee?.displayName ?? 'Unassigned',
+        approver: c.approval?.by?.displayName ?? 'none',
+        gaps: c.controls.filter((x) => x.status === 'FAIL' || x.status === 'WARN').map((x) => `${x.id} ${x.status}`)
+      })),
+      latestSeal: latest
+        ? { sealedAt: formatUtc(latest.sealedAt), sealedBy: latest.sealedBy.displayName, sha256: latest.sha256 }
+        : null,
+      currentSha256: evidence.sha256
+    };
+  });
+}
+
+export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) {
+  const inputs = releaseInputs(payload);
+  if ('error' in inputs) return inputs;
+  return run(deps, `list-control-gaps ${inputs.projectKey} ${inputs.version}`, async () => {
+    const control = parseControl(payload.control);
+    const siteUrl = await fetchSiteUrl(deps.jira);
+    const evidence = await deps.service.evaluate(inputs.projectKey, inputs.version, siteUrl);
+    const gaps = evidence.release.changes.flatMap((change) =>
+      change.controls
+        .filter((c) => (c.status === 'FAIL' || c.status === 'WARN') && (control === null || c.id === control))
+        .map((c) => ({
+          issue: change.issueKey,
+          summary: change.summary,
+          url: change.url,
+          control: c.id,
+          title: c.title,
+          status: c.status,
+          evidence: c.evidence,
+          findings: c.findings
+        }))
+    );
+    return {
+      project: inputs.projectKey,
+      version: evidence.version.name,
+      control: control === null ? 'all controls' : `${control} ${CONTROL_TITLES[control]}`,
+      count: gaps.length,
+      gaps
+    };
+  });
+}
+
+export async function sealEvidencePack(deps: ActionDeps, payload: ActionPayload, context: ActionContext) {
+  const inputs = releaseInputs(payload);
+  if ('error' in inputs) return inputs;
+  const unknownCaller = { error: 'ChangeProof could not confirm who you are, so it did not seal the pack.' };
+  if (!context.accountId) return unknownCaller;
+  return run(deps, `seal-evidence-pack ${inputs.projectKey} ${inputs.version}`, async () => {
+    const me = await fetchCurrentUser(deps.jira);
+    if (me.accountId !== context.accountId) return unknownCaller;
+    const siteUrl = await fetchSiteUrl(deps.jira);
+    const { seal } = await deps.service.seal(inputs.projectKey, inputs.version, siteUrl, me);
+    return {
+      sealed: true,
+      project: seal.projectKey,
+      version: seal.versionName,
+      sealId: seal.sealId,
+      sha256: seal.sha256,
+      sealedAt: formatUtc(seal.sealedAt),
+      sealedBy: seal.sealedBy.displayName,
+      summary: {
+        changes: seal.summary.total,
+        auditReady: seal.summary.auditReady,
+        auditReadyPercent: seal.summary.auditReadyPercent
+      },
+      next: 'Open the Release evidence page of the project to check drift against this seal or export it for the auditor.'
+    };
+  });
+}
