@@ -6,7 +6,7 @@
  */
 import type { JiraProjectApi } from '../jira/api';
 import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_SEAL } from '../jira/project';
-import type { ReleaseService } from '../service/release-service';
+import type { ReleaseEvidence, ReleaseService } from '../service/release-service';
 import type {
   DriftResponse,
   ExportResponse,
@@ -46,7 +46,12 @@ async function siteUrlOf(deps: ReleasePageDeps): Promise<string> {
 }
 
 async function view(deps: ReleasePageDeps, projectKey: string, versionId: string, siteUrl: string): Promise<ReleaseView> {
-  const evidence = await deps.service.evaluate(projectKey, versionId, siteUrl);
+  return viewOf(deps, await deps.service.evaluate(projectKey, versionId, siteUrl));
+}
+
+/** The page view of evidence already read from Jira: adds the seals and whether the viewer may seal. */
+async function viewOf(deps: ReleasePageDeps, evidence: ReleaseEvidence): Promise<ReleaseView> {
+  const { projectKey } = evidence;
   const [seals, canSeal] = await Promise.all([
     deps.service.seals(projectKey, evidence.version.id),
     canAdministerProject(deps.jira, projectKey)
@@ -89,8 +94,9 @@ export async function sealRelease(deps: ReleasePageDeps, ctx: PageContext, versi
     if (me.accountId !== accountId) return unknownCaller;
     if (!admin) return { ok: false as const, error: NOT_ADMIN_SEAL };
     const siteUrl = await siteUrlOf(deps);
-    const { seal } = await deps.service.seal(projectKey, versionId, siteUrl, me);
-    return { ok: true as const, seal, view: await view(deps, projectKey, versionId, siteUrl) };
+    // The view is built from the evidence that was sealed: one read of the release, and the page shows exactly that.
+    const { seal, evidence } = await deps.service.seal(projectKey, versionId, siteUrl, me);
+    return { ok: true as const, seal, view: await viewOf(deps, evidence) };
   });
 }
 

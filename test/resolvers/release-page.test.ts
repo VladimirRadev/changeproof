@@ -60,6 +60,19 @@ describe('release page resolver', () => {
     expect(response.view.seals.map((s) => s.sealId)).toEqual([response.seal.sealId]);
   });
 
+  it('reads the release from Jira once when sealing and builds the page from that same evidence (finding 9)', async () => {
+    const once = setup();
+    await getRelease(once.deps, ctx, '10000');
+    const searchesPerRead = once.jira.calls.filter((c) => c.startsWith('search')).length;
+
+    const { deps, jira } = setup();
+    const response = await sealRelease(deps, ctx, '10000');
+    if (!response.ok) throw new Error(response.error);
+    expect(jira.calls.filter((c) => c.startsWith('search'))).toHaveLength(searchesPerRead);
+    expect(response.view.evaluatedAt).toBe(response.seal.sealedAt);
+    expect(response.view.seals.map((s) => s.sealId)).toEqual([response.seal.sealId]);
+  });
+
   it('seals only for project or Jira administrators, and tells the page who may seal (finding 3)', async () => {
     const { deps } = setup({ getMyPermissions: async () => ({ permissions: { ADMINISTER_PROJECTS: { havePermission: false } } }) });
     expect(await sealRelease(deps, ctx, '10000')).toEqual({
