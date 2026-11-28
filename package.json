@@ -1,20 +1,26 @@
 {
-  "name": "jira-issue-panel-ui-kit",
-  "version": "1.1.54-next.4",
-  "main": "index.js",
+  "name": "changeproof",
+  "version": "0.1.0",
+  "description": "Audit-ready change evidence for regulated software teams, rebuilt from Jira history.",
   "license": "MIT",
   "private": true,
   "scripts": {
-    "lint": "eslint src/**/*"
-  },
-  "devDependencies": {
-    "eslint": "^8.56.0",
-    "eslint-plugin-react-hooks": "^4.6.0"
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@forge/bridge": "7.4.0-next.4",
-    "@forge/react": "12.6.0-next.2",
+    "@forge/api": "8.5.1",
+    "@forge/bridge": "7.4.0",
+    "@forge/react": "12.6.0",
     "@forge/resolver": "2.0.2",
-    "react": "^18.2.0"
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/react": "^18.3.32",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
   }
 }
