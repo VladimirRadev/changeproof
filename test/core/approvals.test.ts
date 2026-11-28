@@ -30,9 +30,11 @@ describe('findApprovals', () => {
     expect(approval).toMatchObject({ source: 'comment', by: bob, ref: c.id, detail: 'approved for release 2.4' });
   });
 
-  it('finds a comment containing "/approve" anywhere', () => {
-    const c = comment('2026-11-05T10:00:00.000Z', carol, 'Looks good to me.\nCAB decision: /approve');
+  it('finds "/approve" alone on a line, but not inside a sentence', () => {
+    const c = comment('2026-11-05T10:00:00.000Z', carol, 'Looks good to me.\n/approve');
     expect(findApprovals(record({ comments: [c] }), DEFAULT_POLICY)).toHaveLength(1);
+    const inline = comment('2026-11-05T10:00:00.000Z', carol, 'Looks good to me.\nCAB decision: /approve');
+    expect(findApprovals(record({ comments: [inline] }), DEFAULT_POLICY)).toEqual([]);
   });
 
   it('ignores comments that only mention approval', () => {
@@ -69,7 +71,7 @@ describe('findApprovals', () => {
 });
 
 describe('analyzeApprovals', () => {
-  it('takes the latest valid approval as the approval of record', () => {
+  it('takes the earliest independent valid approval as the approval of record', () => {
     const r = record({
       history: [
         transition('2026-11-05T10:00:00.000Z', bob, 'In Review', 'Approved'),
@@ -79,7 +81,8 @@ describe('analyzeApprovals', () => {
     const analysis = analyzeApprovals(r, DEFAULT_POLICY);
     expect(analysis.all).toHaveLength(2);
     expect(analysis.valid).toHaveLength(2);
-    expect(analysis.effective?.by).toEqual(carol);
+    expect(analysis.effective?.by).toEqual(bob);
+    expect(analysis.independence?.status).toBe('PASS');
   });
 
   it('rejects approvals by apps and unknown users and falls back to the latest valid one', () => {
@@ -136,6 +139,6 @@ describe('analyzeApprovals', () => {
   });
 
   it('returns an empty analysis when nothing was approved', () => {
-    expect(analyzeApprovals(record(), DEFAULT_POLICY)).toEqual({ all: [], valid: [], rejected: [], effective: null });
+    expect(analyzeApprovals(record(), DEFAULT_POLICY)).toEqual({ all: [], valid: [], rejected: [], effective: null, independence: null });
   });
 });

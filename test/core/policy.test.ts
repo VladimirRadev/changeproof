@@ -6,7 +6,7 @@ describe('resolvePolicy', () => {
   it('returns the documented defaults', () => {
     expect(resolvePolicy()).toEqual({
       approvalStatuses: ['Approved', 'Ready for release', 'Ready to deploy'],
-      approvalCommentPrefixes: ['Approved'],
+      approvalCommentPrefixes: ['Approved', 'LGTM'],
       approvalCommentKeywords: ['/approve'],
       implementationStatuses: ['In Progress'],
       reworkRevokesApproval: true,

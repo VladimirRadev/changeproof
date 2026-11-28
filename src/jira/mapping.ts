@@ -85,7 +85,8 @@ export function mapComment(raw: RawComment): IssueComment {
     author: mapPerson(raw.author),
     created: raw.created ?? '',
     updated: raw.updated ?? null,
-    body: adfToText(raw.body).text
+    body: adfToText(raw.body).text,
+    updateAuthor: mapPerson(raw.updateAuthor)
   };
 }
 

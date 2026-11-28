@@ -5,9 +5,9 @@
 export interface Policy {
   /** C1: entering one of these statuses records an approval. */
   approvalStatuses: string[];
-  /** C1: a comment whose first line starts with one of these records an approval. */
+  /** C1: a comment whose first line outside quotes starts with one of these, as a statement (not a question), records an approval. */
   approvalCommentPrefixes: string[];
-  /** C1: a comment containing one of these anywhere records an approval. */
+  /** C1: a comment with one of these commands alone on a line outside quotes records an approval. */
   approvalCommentKeywords: string[];
   /** C2 and rework: entering one of these statuses is the implementation step. */
   implementationStatuses: string[];
@@ -37,7 +37,7 @@ export interface Policy {
 
 export const DEFAULT_POLICY: Readonly<Policy> = Object.freeze({
   approvalStatuses: ['Approved', 'Ready for release', 'Ready to deploy'],
-  approvalCommentPrefixes: ['Approved'],
+  approvalCommentPrefixes: ['Approved', 'LGTM'],
   approvalCommentKeywords: ['/approve'],
   implementationStatuses: ['In Progress'],
   reworkRevokesApproval: true,

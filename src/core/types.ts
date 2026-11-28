@@ -49,6 +49,8 @@ export interface IssueComment {
   created: string;
   /** Last edit time, or null when the comment was never edited. */
   updated: string | null;
+  /** Who made the last edit (Jira `updateAuthor`); null or absent when unknown. */
+  updateAuthor?: Person | null;
   /** Plain text of the comment body. */
   body: string;
 }
@@ -165,7 +167,7 @@ export interface ChangeEvaluation {
   url: string;
   status: string;
   assignee: Person | null;
-  /** The approval of record (latest valid approval), or null. */
+  /** The approval of record (earliest independent valid approval, else earliest valid), or null. */
   approval: Approval | null;
   verdict: Verdict;
   controls: ControlResult[];

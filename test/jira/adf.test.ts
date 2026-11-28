@@ -58,6 +58,11 @@ describe('adfToText', () => {
     expect(result.text).toBe('one\ntwo\ncell\nnote\nrate_limit = 100');
   });
 
+  it('marks quoted text (blockquote) with "> " so a quoted approval is not an approval', () => {
+    const result = adfToText(doc({ type: 'blockquote', content: [p(t('Approved')), p(t('second'))] }, p(t('My reply'))));
+    expect(result.text).toBe('> Approved\n> second\nMy reply');
+  });
+
   it('finds bare URLs in plain text', () => {
     expect(adfToText(doc(p(t('Risk: https://acme.atlassian.net/wiki/x/AbC, ok')))).links).toEqual([
       'https://acme.atlassian.net/wiki/x/AbC'

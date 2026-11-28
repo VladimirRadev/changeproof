@@ -78,7 +78,7 @@ describe('C4 no change after approval', () => {
     expect(result.findings[0]).toContain('Pull request edited by Alice Author');
   });
 
-  it('measures edits from the latest approval after a re-approval', () => {
+  it('keeps measuring from the approval of record when another approval follows an edit', () => {
     const r = record({
       history: [
         transition(approvedAt, bob, 'In Review', 'Approved'),
@@ -86,7 +86,7 @@ describe('C4 no change after approval', () => {
         transition('2026-11-07T09:00:00.000Z', carol, 'Approved', 'Ready for release')
       ]
     });
-    expect(run(checkNoChangeAfterApproval, r).status).toBe('PASS');
+    expect(run(checkNoChangeAfterApproval, r).status).toBe('FAIL');
   });
 
   it('N/A: no valid approval', () => {

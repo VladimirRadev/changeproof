@@ -1,7 +1,9 @@
 /**
  * Atlassian Document Format (ADF) to plain text, plus every URL in the document:
  * link marks, smart-link cards (inlineCard / blockCard / embedCard) and bare URLs.
- * Confluence links pasted into Jira usually become inlineCard nodes.
+ * Confluence links pasted into Jira usually become inlineCard nodes. Quoted text
+ * (blockquote) is written with a leading "> " on each line, so the approval rules can
+ * tell a quoted "Approved" from the commenter's own words.
  */
 
 interface AdfNode {
@@ -21,7 +23,6 @@ const BLOCK_TYPES = new Set([
   'paragraph',
   'heading',
   'listItem',
-  'blockquote',
   'codeBlock',
   'tableCell',
   'tableHeader',
@@ -73,6 +74,16 @@ export function adfToText(document: unknown): AdfText {
       const url = stringAttr(node.attrs, 'url');
       addLink(url);
       out += url ?? '';
+    } else if (type === 'blockquote') {
+      const before = out;
+      out = '';
+      for (const child of node.content ?? []) visit(child);
+      const quoted = out
+        .split('\n')
+        .filter((line) => line.trim() !== '')
+        .map((line) => `> ${line}`);
+      out = `${before}${quoted.join('\n')}\n`;
+      return;
     }
     for (const child of node.content ?? []) visit(child);
     if (BLOCK_TYPES.has(type)) out += '\n';

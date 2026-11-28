@@ -18,7 +18,7 @@ describe('C1 approval recorded', () => {
     expect(result.links).toEqual([{ label: 'Approval comment', url: `${SITE}/browse/PAY-1?focusedCommentId=${c.id}` }]);
   });
 
-  it('PASS: with several approvals the latest valid one is the approval of record', () => {
+  it('PASS: a self-approval is passed over for the earliest independent approval', () => {
     const r = record({
       history: [transition('2026-11-05T10:00:00.000Z', alice, 'In Review', 'Approved')],
       comments: [comment('2026-11-06T10:00:00.000Z', bob, 'Approved again after CAB')]
@@ -26,12 +26,12 @@ describe('C1 approval recorded', () => {
     const result = run(checkApprovalRecorded, r);
     expect(result.evidence).toContain('Bob Approver on 2026-11-06 10:00 UTC');
     expect(result.findings).toEqual([
-      'Earlier approval: Alice Author on 2026-11-05 10:00 UTC (moved to "Approved").'
+      'Other approval: Alice Author on 2026-11-05 10:00 UTC (moved to "Approved").'
     ]);
   });
 
   it('FAIL: no approval transition and no approval comment', () => {
-    const result = run(checkApprovalRecorded, record({ comments: [comment('2026-11-05T10:00:00.000Z', bob, 'LGTM')] }));
+    const result = run(checkApprovalRecorded, record({ comments: [comment('2026-11-05T10:00:00.000Z', bob, 'Looks good, waiting for CAB.')] }));
     expect(result.status).toBe('FAIL');
     expect(result.evidence).toBe(
       'No approval found: no move to "Approved", "Ready for release" or "Ready to deploy" and no approval comment.'

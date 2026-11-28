@@ -1,23 +1,31 @@
 /**
  * Finds approvals in an item's history and decides which one is the approval of record.
  *
- * An approval is a move into an approval status, or a comment whose first line starts
- * with an approval prefix ("Approved") or that contains an approval keyword ("/approve").
- * It is valid when a person (not an app, not an unknown user) recorded it and no later
- * rework (a move back into an implementation status) revoked it. The latest valid
- * approval is the approval of record.
+ * An approval is a move into an approval status, or a comment that states an approval:
+ * its first line outside quoted text starts with an approval word ("Approved", "LGTM")
+ * as a statement (not a question, not "not approved"), or one of its lines outside
+ * quoted text is a standalone approval command ("/approve"). It is valid when a person
+ * (not an app, not an unknown user) recorded it, nobody else edited the comment, and no
+ * later rework (a move back into an implementation status) revoked it.
+ *
+ * The approval of record is the earliest valid approval whose approver is independent
+ * (see `assessIndependence`); when no valid approval is independent, the earliest valid
+ * approval. Later extra approvals therefore never change the verdict.
  */
 import { implementationTransitions, sortedHistory, type StatusTransition } from './history';
+import { assessIndependence, type Independence } from './independence';
 import type { Policy } from './policy';
-import { firstLine, inNames, sameName } from './text';
+import { inNames, sameName } from './text';
 import { toMillis } from './time';
-import type { Approval, ChangeRecord, IssueComment } from './types';
+import type { Approval, ChangeRecord, IssueComment, Person } from './types';
 
 export interface RejectedApproval {
   approval: Approval;
-  reason: 'not-a-person' | 'revoked';
+  reason: 'not-a-person' | 'edited-by-other' | 'revoked';
   /** For `revoked`: the rework that revoked it. */
   revokedBy?: StatusTransition;
+  /** For `edited-by-other`: who last edited the approval comment. */
+  editedBy?: Person;
 }
 
 export interface ApprovalAnalysis {
@@ -26,8 +34,10 @@ export interface ApprovalAnalysis {
   /** Approvals that count, oldest first. */
   valid: Approval[];
   rejected: RejectedApproval[];
-  /** The latest valid approval: the approval of record. */
+  /** The approval of record: the earliest independent valid approval, else the earliest valid one. */
   effective: Approval | null;
+  /** Segregation-of-duties result for the approval of record (C2). */
+  independence: Independence | null;
 }
 
 const MAX_DETAIL = 80;
@@ -36,12 +46,38 @@ function shorten(text: string): string {
   return text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL - 1)}…` : text;
 }
 
-function isApprovalComment(comment: IssueComment, policy: Policy): boolean {
-  const head = firstLine(comment.body).toLowerCase();
-  const body = comment.body.toLowerCase();
-  const prefixHit = policy.approvalCommentPrefixes.some((p) => p.trim() !== '' && head.startsWith(p.trim().toLowerCase()));
-  const keywordHit = policy.approvalCommentKeywords.some((k) => k.trim() !== '' && body.includes(k.trim().toLowerCase()));
-  return prefixHit || keywordHit;
+/** Comment lines that are not quoted: `{quote}…{quote}` blocks and lines starting with `>` are dropped. */
+export function unquotedLines(body: string): string[] {
+  return body
+    .replace(/\{quote\}[\s\S]*?(?:\{quote\}|$)/gi, '\n')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('>'));
+}
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const words = (list: readonly string[]): string[] => list.map((w) => w.trim()).filter((w) => w !== '');
+
+/** True when `line` starts with `prefix` as a statement: a whole word, not a question, not "not approved". */
+function isStatement(line: string, prefix: string): boolean {
+  if (!new RegExp(`^${escapeRegExp(prefix)}(?![\\p{L}\\p{N}])`, 'iu').test(line)) return false;
+  const firstSentence = line.split(/[.!;]/)[0] ?? '';
+  if (firstSentence.includes('?')) return false;
+  return !new RegExp(`\\bnot\\s+(?:yet\\s+)?${escapeRegExp(prefix)}`, 'i').test(line);
+}
+
+/** A standalone command: the whole line, with nothing but `.` or `!` after it. */
+function isCommand(line: string, command: string): boolean {
+  return new RegExp(`^${escapeRegExp(command)}[.!]*$`, 'i').test(line);
+}
+
+/** The comment line that records an approval, or null when the comment is no approval. */
+export function approvalLine(body: string, policy: Policy): string | null {
+  const lines = unquotedLines(body);
+  const first = lines[0];
+  if (first !== undefined && words(policy.approvalCommentPrefixes).some((p) => isStatement(first, p))) return first;
+  const commands = words(policy.approvalCommentKeywords);
+  return lines.find((line) => commands.some((c) => isCommand(line, c))) ?? null;
 }
 
 /** The time an approval comment says what it says now: its last edit, if any. */
@@ -50,39 +86,62 @@ function commentTime(comment: IssueComment): string {
   return comment.created;
 }
 
-export function findApprovals(record: ChangeRecord, policy: Policy): Approval[] {
-  const found: { approval: Approval; order: number }[] = [];
+/** The person who edited the comment when that is someone other than its author, else null. */
+function otherEditor(comment: IssueComment): Person | null {
+  const editor = comment.updateAuthor;
+  if (!editor || !comment.updated || toMillis(comment.updated) <= toMillis(comment.created)) return null;
+  return editor.accountId !== comment.author?.accountId ? editor : null;
+}
+
+interface Found {
+  approval: Approval;
+  editedBy: Person | null;
+}
+
+function findAll(record: ChangeRecord, policy: Policy): Found[] {
+  const found: (Found & { order: number })[] = [];
   let order = 0;
   for (const { event, atMs } of sortedHistory(record)) {
     for (const change of event.changes) {
       if (sameName(change.fieldId ?? change.field, 'status') && inNames(change.toText, policy.approvalStatuses)) {
         found.push({
           approval: { source: 'transition', by: event.author, at: event.at, atMs, ref: event.id, detail: change.toText ?? '' },
+          editedBy: null,
           order: order++
         });
       }
     }
   }
   for (const comment of record.comments) {
-    if (isApprovalComment(comment, policy)) {
+    const line = approvalLine(comment.body, policy);
+    if (line !== null) {
       const at = commentTime(comment);
       found.push({
-        approval: { source: 'comment', by: comment.author, at, atMs: toMillis(at), ref: comment.id, detail: shorten(firstLine(comment.body)) },
+        approval: { source: 'comment', by: comment.author, at, atMs: toMillis(at), ref: comment.id, detail: shorten(line) },
+        editedBy: otherEditor(comment),
         order: order++
       });
     }
   }
-  return found.sort((a, b) => a.approval.atMs - b.approval.atMs || a.order - b.order).map((f) => f.approval);
+  return found.sort((a, b) => a.approval.atMs - b.approval.atMs || a.order - b.order).map(({ approval, editedBy }) => ({ approval, editedBy }));
+}
+
+export function findApprovals(record: ChangeRecord, policy: Policy): Approval[] {
+  return findAll(record, policy).map((f) => f.approval);
 }
 
 export function analyzeApprovals(record: ChangeRecord, policy: Policy): ApprovalAnalysis {
-  const all = findApprovals(record, policy);
+  const found = findAll(record, policy);
   const rework = policy.reworkRevokesApproval ? implementationTransitions(record, policy) : [];
   const valid: Approval[] = [];
   const rejected: RejectedApproval[] = [];
-  for (const approval of all) {
+  for (const { approval, editedBy } of found) {
     if (approval.by?.accountType !== 'atlassian') {
       rejected.push({ approval, reason: 'not-a-person' });
+      continue;
+    }
+    if (editedBy) {
+      rejected.push({ approval, reason: 'edited-by-other', editedBy });
       continue;
     }
     const revokedBy = rework.find((t) => t.atMs > approval.atMs);
@@ -92,5 +151,14 @@ export function analyzeApprovals(record: ChangeRecord, policy: Policy): Approval
     }
     valid.push(approval);
   }
-  return { all, valid, rejected, effective: valid[valid.length - 1] ?? null };
+
+  const assessed = valid.map((approval) => ({ approval, independence: assessIndependence(record, policy, approval) }));
+  const ofRecord = assessed.find((a) => a.independence.status === 'PASS') ?? assessed[0] ?? null;
+  return {
+    all: found.map((f) => f.approval),
+    valid,
+    rejected,
+    effective: ofRecord?.approval ?? null,
+    independence: ofRecord?.independence ?? null
+  };
 }

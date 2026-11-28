@@ -42,8 +42,8 @@ const SECTIONS: { title: string; fields: FieldSpec[] }[] = [
     title: 'C1 Approval recorded',
     fields: [
       { field: 'approvalStatuses', label: 'Approval statuses', help: 'Moving a work item into one of these statuses records an approval.' },
-      { field: 'approvalCommentPrefixes', label: 'Approval comment prefixes', help: 'A comment whose first line starts with one of these records an approval.' },
-      { field: 'approvalCommentKeywords', label: 'Approval comment keywords', help: 'A comment containing one of these anywhere records an approval.' }
+      { field: 'approvalCommentPrefixes', label: 'Approval comment prefixes', help: 'A comment whose first line (outside quoted text) starts with one of these as a statement, not a question, records an approval.' },
+      { field: 'approvalCommentKeywords', label: 'Approval comment keywords', help: 'A comment with one of these commands alone on a line (outside quoted text) records an approval.' }
     ]
   },
   {

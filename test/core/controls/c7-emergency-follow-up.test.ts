@@ -64,7 +64,7 @@ describe('C7 emergency change follow-up', () => {
     const result = run(checkEmergencyFollowUp, emergency(), undefined, '2026-11-28T12:00:00.000Z');
     expect(result.status).toBe('FAIL');
     expect(result.evidence).toBe(
-      'No follow-up approval within 3 days after Done on 2026-11-20 20:00 UTC (window closed 2026-11-23 20:00 UTC).'
+      'No independent follow-up approval within 3 days after Done on 2026-11-20 20:00 UTC (window closed 2026-11-23 20:00 UTC).'
     );
   });
 
@@ -83,7 +83,7 @@ describe('C7 emergency change follow-up', () => {
     const r = record({ labels: ['emergency-change'], history: [transition('2026-11-20T19:00:00.000Z', alice, 'To Do', 'In Progress')] });
     const result = run(checkEmergencyFollowUp, r);
     expect(result.status).toBe('WARN');
-    expect(result.evidence).toBe('Emergency change is not Done yet; an approval is due within 3 days after Done.');
+    expect(result.evidence).toBe('Emergency change is not Done yet; an independent approval is due within 3 days after Done.');
   });
 
   it('PASS: emergency change approved while still in progress', () => {

@@ -1,7 +1,8 @@
 /**
  * C4 No change after approval: no frozen field (summary, description, Fix Version and
- * any configured code field) was edited after the approval of record. Edits saved in
- * the same changelog entry as the approval are part of the approval, not after it.
+ * any configured code field) was edited after the approval of record. Only the time
+ * decides: edits saved at the instant of the approval (the same changelog entry) are
+ * part of it; every later edit counts, even when a later extra approval followed it.
  */
 import type { ControlCheck } from '../context';
 import { controlResult, personName } from '../evidence';
@@ -32,7 +33,7 @@ export const checkNoChangeAfterApproval: ControlCheck = ({ record, policy, appro
 
   const edits: string[] = [];
   for (const { event, atMs } of sortedHistory(record)) {
-    if (atMs <= approval.atMs || event.id === approval.ref) continue;
+    if (atMs <= approval.atMs) continue;
     for (const change of event.changes) {
       if (isFrozen(change)) edits.push(describeEdit(change, event.author, atMs));
     }

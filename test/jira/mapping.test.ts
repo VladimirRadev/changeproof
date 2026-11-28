@@ -152,8 +152,21 @@ describe('mapping edge cases', () => {
       author: { accountId: 'b', displayName: 'Bob', accountType: 'atlassian' },
       created: '2026-11-05T10:00:00.000+0000',
       updated: '2026-11-06T10:00:00.000+0000',
-      body: '/approve'
+      body: '/approve',
+      updateAuthor: null
     });
+  });
+
+  it('keeps who last edited a comment', () => {
+    const comment = mapComment({
+      id: '10',
+      author: { accountId: 'b', displayName: 'Bob', accountType: 'atlassian' },
+      updateAuthor: { accountId: 'c', displayName: 'Carol', accountType: 'atlassian' },
+      created: '2026-11-05T10:00:00.000+0000',
+      updated: '2026-11-06T10:00:00.000+0000',
+      body: 'Approved'
+    });
+    expect(comment.updateAuthor).toEqual({ accountId: 'c', displayName: 'Carol', accountType: 'atlassian' });
   });
 
   it('builds a record from a sparse issue with attachments and description links', () => {

@@ -100,6 +100,7 @@ export interface RawChangelogPage {
 export interface RawComment {
   id?: string | number;
   author?: RawUser | null;
+  updateAuthor?: RawUser | null;
   created?: string;
   updated?: string;
   body?: unknown;
