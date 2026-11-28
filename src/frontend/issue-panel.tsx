@@ -44,15 +44,18 @@ function formatLocal(iso: string, timeZone: string | undefined): string {
 
 const ControlRow = ({ control }: { control: ControlResult }) => {
   const style = STATUS_STYLE[control.status];
+  // The lozenge sits on the short title line so long evidence text can never squeeze it.
   return (
-    <Inline space="space.100" alignBlock="start">
-      <Lozenge appearance={style.appearance}>{style.label}</Lozenge>
-      <Stack space="space.050">
+    <Stack space="space.050">
+      <Inline space="space.100" alignBlock="center">
+        <Lozenge appearance={style.appearance}>{style.label}</Lozenge>
         <Text>
           <Strong>
             {control.id} {control.title}
           </Strong>
         </Text>
+      </Inline>
+      <Stack space="space.050">
         <Text size="small">{control.evidence}</Text>
         {control.findings.length > 0 && (
           <List type="unordered">
@@ -73,7 +76,7 @@ const ControlRow = ({ control }: { control: ControlResult }) => {
           </Inline>
         )}
       </Stack>
-    </Inline>
+    </Stack>
   );
 };
 
