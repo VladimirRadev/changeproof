@@ -12,6 +12,23 @@ describe('C3 approved before release', () => {
     expect(result.links).toEqual([{ label: 'Release 2.4', url: `${SITE}/projects/PAY/versions/v-2.4` }]);
   });
 
+  it('WARN: approved before the release date but after it was first moved to Done (finding 7, reviewer F8)', () => {
+    const r = auditReadyRecord({
+      history: [
+        transition('2026-11-02T08:00:00.000Z', alice, 'To Do', 'In Progress'),
+        transition('2026-11-06T09:30:00.000Z', alice, 'In Progress', 'Done'),
+        transition('2026-11-19T10:00:00.000Z', bob, 'Done', 'Approved')
+      ]
+    });
+    const result = run(checkApprovedBeforeRelease, r);
+    expect(result.status).toBe('WARN');
+    expect(result.evidence).toBe(
+      'Approved on 2026-11-19 10:00 UTC, before release 2.4 (2026-11-20, end of day UTC), but after it was first moved to "Done" ' +
+        'on 2026-11-06 09:30 UTC; confirm it was not deployed before the approval.'
+    );
+    expect(result.links).toEqual([{ label: 'Release 2.4', url: `${SITE}/projects/PAY/versions/v-2.4` }]);
+  });
+
   it('PASS: approval on the release day itself counts as before release', () => {
     const r = auditReadyRecord({
       fixVersions: [version('2.4', '2026-11-05')],

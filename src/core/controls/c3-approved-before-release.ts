@@ -1,8 +1,10 @@
 /**
  * C3 Approved before release: the approval of record is no later than the end of the
  * earliest fixVersion release day (in the policy time zone), or, when no release date
- * is set, no later than the first move to a done status. Emergency changes are
- * approved after the fact by design and are checked by C7 instead.
+ * is set, no later than the first move to a done status. An approval before the
+ * release date but after the first move to done warns: the work was finished, and
+ * possibly deployed, before anyone approved it. Emergency changes are approved after
+ * the fact by design and are checked by C7 instead.
  */
 import type { ControlCheck } from '../context';
 import { controlResult, versionUrl } from '../evidence';
@@ -25,16 +27,25 @@ export const checkApprovedBeforeRelease: ControlCheck = ({ record, policy, appro
     .map((v) => ({ version: v, endMs: endOfDayMs(v.releaseDate as string, policy.releaseTimeZone) }))
     .sort((a, b) => a.endMs - b.endMs);
   const first = releases[0];
+  const done = firstDoneTransition(record, policy);
   if (first) {
     const { version, endMs } = first;
     const where = `release ${version.name} (${version.releaseDate}, end of day ${policy.releaseTimeZone})`;
     const links = [{ label: `Release ${version.name}`, url: versionUrl(record, version.id) }];
-    return approval.atMs <= endMs
-      ? controlResult('C3', 'PASS', `Approved on ${when}, before ${where}.`, [], links)
-      : controlResult('C3', 'FAIL', `Approved on ${when}, after ${where}.`, [], links);
+    if (approval.atMs > endMs) return controlResult('C3', 'FAIL', `Approved on ${when}, after ${where}.`, [], links);
+    if (done && approval.atMs > done.atMs) {
+      return controlResult(
+        'C3',
+        'WARN',
+        `Approved on ${when}, before ${where}, but after it was first moved to "${done.to}" on ${formatUtc(done.atMs)}; ` +
+          'confirm it was not deployed before the approval.',
+        [],
+        links
+      );
+    }
+    return controlResult('C3', 'PASS', `Approved on ${when}, before ${where}.`, [], links);
   }
 
-  const done = firstDoneTransition(record, policy);
   if (done) {
     const where = `it was first moved to "${done.to}" on ${formatUtc(done.atMs)}`;
     return approval.atMs <= done.atMs
