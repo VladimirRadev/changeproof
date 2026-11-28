@@ -2,8 +2,11 @@
 import { makeResolver } from '@forge/resolver';
 import { createForgeJiraApi } from '../jira/forge-client';
 import type { PanelDefs } from '../shared/panel-contract';
-import { getPolicy } from '../storage/policy-store';
+import { createForgeKvs } from '../storage/forge-kvs';
+import { createPolicyStore } from '../storage/policy-store';
 import { loadChangeEvidence, safeSiteUrl } from './issue-panel';
+
+const policies = createPolicyStore(createForgeKvs());
 
 export const issuePanelHandler = makeResolver<PanelDefs>({
   async getChangeEvidence({ payload, context }) {
@@ -11,7 +14,7 @@ export const issuePanelHandler = makeResolver<PanelDefs>({
     return loadChangeEvidence(
       {
         jira: createForgeJiraApi(),
-        getPolicy,
+        getPolicy: policies.getPolicy,
         now: () => new Date().toISOString(),
         log: (message, detail) => console.error(message, detail)
       },
