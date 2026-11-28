@@ -28,7 +28,9 @@ export interface DriftView {
   seal: SealMeta;
   verified: boolean;
   problem?: string;
+  legacy?: boolean;
   drift: DriftSummary | null;
+  sealedEvidenceSha256?: string;
   currentSha256: string;
   current: PackSummary;
   evaluatedAt: string;

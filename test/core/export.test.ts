@@ -56,6 +56,15 @@ describe('exportPack', () => {
     expect(files.sha256).toBe(fingerprintPack(pack));
   });
 
+  it('exports a sealed pack as the exact fingerprinted text, so sha256sum reproduces the seal (finding 18)', () => {
+    const pack = snapshot();
+    const sealedJson = '{"pack":{},"sealedAt":"2026-11-28T12:00:00.000Z"}';
+    const files = exportPack({ snapshot: pack, seal: { ...seal, sha256: 'x' }, generatedAt: AS_OF, siteUrl: SITE, sealedJson });
+    expect(files.json).toBe(sealedJson);
+    expect(files.sha256).toBe(createHash('sha256').update(sealedJson, 'utf8').digest('hex'));
+    expect(files.markdown).toContain(`SHA-256 of the sealed JSON: \`${files.sha256}\` (covers the evidence, who sealed it and when;`);
+  });
+
   it('names files after project, version and seal with characters safe for file systems', () => {
     const pack = snapshot();
     expect(exportPack({ snapshot: pack, seal: null, generatedAt: AS_OF, siteUrl: SITE }).baseName).toBe('changeproof-PAY-2.4-RC-current');
@@ -69,7 +78,7 @@ describe('exportPack', () => {
     const { markdown, sha256 } = exportPack({ snapshot: pack, seal: { ...seal, sha256: fingerprintPack(pack) }, generatedAt: AS_OF, siteUrl: SITE });
     expect(markdown).toContain('# ChangeProof evidence pack: PAY 2.4 / RC');
     expect(markdown).toContain('Sealed 2026-11-28 12:00 UTC by Ivy Auditor (account acc-ivy)');
-    expect(markdown).toContain(`SHA-256 of the canonical JSON: \`${sha256}\``);
+    expect(markdown).toContain(`SHA-256 of the sealed JSON: \`${sha256}\``);
     expect(markdown).toContain('| Audit-ready | 1 of 2 (50 %) |');
     expect(markdown).toContain(`| [PAY-1](${SITE}/browse/PAY-1) | Rotate HSM key \\| SEPA | Alice Author | Bob Approver |`);
     expect(markdown).toMatch(/\| \[PAY-2\]\(.*\) \| =HYPERLINK\\\("http:\/\/evil"\\\) \| Bob Approver \| — \| FAIL \| N\/A /);

@@ -213,11 +213,15 @@ const DriftResult = ({ report, timeZone }: { report: DriftView; timeZone?: strin
     );
   }
   const { drift } = report;
+  const legacy = report.legacy
+    ? ' This is a seal of the first app version: its fingerprint covers the evidence but not who sealed it and when.'
+    : '';
   if (drift.identical) {
     return (
       <SectionMessage appearance="success" title="No drift since the seal">
         <Text>
-          The current evidence is identical to the pack sealed {sealed}. Both fingerprints are <Code>{shortHash(report.seal.sha256)}</Code>.
+          The current evidence is identical to the evidence sealed {sealed}. Evidence fingerprint{' '}
+          <Code>{shortHash(report.currentSha256)}</Code>; seal fingerprint <Code>{shortHash(report.seal.sha256)}</Code>.{legacy}
         </Text>
       </SectionMessage>
     );
@@ -226,7 +230,10 @@ const DriftResult = ({ report, timeZone }: { report: DriftView; timeZone?: strin
   if (drift.added.length > 0) items.push(`Added to the version since the seal: ${drift.added.join(', ')}.`);
   if (drift.removed.length > 0) items.push(`Removed from the version since the seal: ${drift.removed.join(', ')}.`);
   for (const v of drift.verdictChanges) items.push(`${v.key}: ${verdictName(v.before)} → ${verdictName(v.after)}.`);
-  for (const c of drift.controlChanges) items.push(`${c.key} ${c.control} ${CONTROL_NAMES[c.control]}: ${statusName(c.before)} → ${statusName(c.after)}.`);
+  for (const c of drift.controlChanges) {
+    const why = c.timeBased ? ' Time-based: the follow-up window closed after sealing; the work item itself did not change.' : '';
+    items.push(`${c.key} ${c.control} ${CONTROL_NAMES[c.control]}: ${statusName(c.before)} → ${statusName(c.after)}.${why}`);
+  }
   if (drift.evidenceChanges.length > 0) items.push(`Evidence text changed, same verdicts: ${drift.evidenceChanges.join(', ')}.`);
   if (drift.policyChanged) items.push('The project policy changed since the seal.');
   for (const v of drift.versionChanges) items.push(`Version ${v.path} changed from ${String(v.before)} to ${String(v.after)}.`);
@@ -241,8 +248,8 @@ const DriftResult = ({ report, timeZone }: { report: DriftView; timeZone?: strin
           ))}
         </List>
         <Text size="small">
-          Sealed fingerprint <Code>{shortHash(report.seal.sha256)}</Code>, current fingerprint <Code>{shortHash(report.currentSha256)}</Code>.
-          Seal again to record the new state; the old seal stays unchanged.
+          Evidence fingerprint at sealing <Code>{shortHash(report.sealedEvidenceSha256 ?? report.seal.sha256)}</Code>, now{' '}
+          <Code>{shortHash(report.currentSha256)}</Code>. Seal again to record the new state; the old seal stays unchanged.{legacy}
         </Text>
       </Stack>
     </SectionMessage>

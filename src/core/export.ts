@@ -1,10 +1,12 @@
 /**
  * Auditor exports of an evidence pack: a Markdown report, a CSV table and the canonical
- * JSON. The JSON export is byte-for-byte the text that was fingerprinted, so
- * `sha256sum <file>.json` reproduces the SHA-256 shown on the seal.
+ * JSON. The JSON export is byte-for-byte the text that was fingerprinted (for a seal: the
+ * stored sealed document with who sealed it and when), so `sha256sum <file>.json`
+ * reproduces the SHA-256 shown on the seal.
  */
 import { canonicalJson } from './canonical-json';
 import { CONTROL_TITLES } from './evidence';
+import { sha256 as sha256Hex } from './hash';
 import { fingerprintPack, type PackEntry, type PackPerson, type PackSnapshot } from './pack';
 import { formatUtc } from './time';
 import { CONTROL_IDS, type ControlStatus } from './types';
@@ -23,6 +25,8 @@ export interface ExportInput {
   generatedAt: string;
   /** Site base URL for issue links; '' leaves keys unlinked. */
   siteUrl: string;
+  /** For a seal: the exact stored text that the seal's SHA-256 was computed over. */
+  sealedJson?: string;
 }
 
 export interface ExportFiles {
@@ -78,7 +82,12 @@ function markdownReport({ snapshot, seal, generatedAt, siteUrl }: ExportInput, s
       ? `- Sealed ${formatUtc(seal.sealedAt)} by ${md(seal.sealedBy.displayName)} (account ${md(seal.sealedBy.accountId)}), seal ${md(seal.sealId)}`
       : `- Not sealed: current evidence generated ${formatUtc(generatedAt)}.`
   );
-  lines.push(`- SHA-256 of the canonical JSON: \`${sha256}\` (run \`sha256sum\` on the JSON export to check it)`, '');
+  lines.push(
+    seal
+      ? `- SHA-256 of the sealed JSON: \`${sha256}\` (covers the evidence, who sealed it and when; run \`sha256sum\` on the JSON export to check it)`
+      : `- SHA-256 of the canonical JSON: \`${sha256}\` (run \`sha256sum\` on the JSON export to check it)`,
+    ''
+  );
 
   lines.push('## Summary', '', '| Measure | Value |', '| --- | --- |');
   lines.push(`| Audit-ready | ${summary.auditReady} of ${summary.total} (${percent(summary.auditReadyPercent)}) |`);
@@ -171,7 +180,8 @@ function csvTable({ snapshot, siteUrl }: ExportInput): string {
 }
 
 export function exportPack(input: ExportInput): ExportFiles {
-  const sha256 = fingerprintPack(input.snapshot);
+  const json = input.sealedJson ?? canonicalJson(input.snapshot);
+  const sha256 = input.sealedJson === undefined ? fingerprintPack(input.snapshot) : sha256Hex(input.sealedJson);
   const { projectKey, version } = input.snapshot;
   const suffix = input.seal ? `sealed-${input.seal.sealId}` : 'current';
   return {
@@ -179,6 +189,6 @@ export function exportPack(input: ExportInput): ExportFiles {
     sha256,
     markdown: markdownReport(input, sha256),
     csv: csvTable(input),
-    json: canonicalJson(input.snapshot)
+    json
   };
 }

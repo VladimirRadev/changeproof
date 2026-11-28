@@ -1,21 +1,26 @@
 /**
- * Sealed evidence packs in Forge KVS. A seal stores the canonical JSON of a pack
- * snapshot, split into parts that stay below the 240 KiB value limit, plus one small
+ * Sealed evidence packs in Forge KVS. A seal stores the canonical JSON of a sealed
+ * document (the pack snapshot with the policy, who sealed it, when, and the policy
+ * source), split into parts that stay below the 240 KiB value limit, plus one small
  * metadata record (fingerprint, who sealed, when, summary). Parts are written first
  * and the metadata last, so a seal is listed only once its content is complete.
- * Reading a seal recomputes the SHA-256 of the stored text and compares it with the
- * fingerprint recorded at sealing time.
+ * Reading a seal recomputes the SHA-256 of the stored text, compares it with the
+ * fingerprint recorded at sealing time, and checks that the metadata says the same
+ * about who sealed it and when as the fingerprinted text. Seals of the first schema
+ * (fingerprint over the pack alone) are still read and marked as legacy.
  *
  * Keys: `sealmeta:<PROJECT>:<versionId>:<sealId>` and
  *       `sealchunk:<PROJECT>:<versionId>:<sealId>:<n>`.
  */
 import { canonicalJson } from '../core/canonical-json';
 import { sha256 } from '../core/hash';
-import type { PackSnapshot, PackSummary } from '../core/pack';
+import { buildSealedDocument, SEALED_SCHEMA, type PackSnapshot, type PackSummary, type SealedDocument } from '../core/pack';
 import type { PolicySource } from '../shared/panel-contract';
 import { checkProjectKey, type KeyValueStore } from './kv';
 
-export const SEAL_SCHEMA = 'changeproof.seal/1' as const;
+export const SEAL_SCHEMA = 'changeproof.seal/2' as const;
+/** First schema: the stored text was the bare pack snapshot. */
+export const LEGACY_SEAL_SCHEMA = 'changeproof.seal/1' as const;
 
 /**
  * Characters per part. A UTF-16 code unit takes at most 3 bytes in UTF-8, and canonical
@@ -30,12 +35,12 @@ export interface SealPerson {
 }
 
 export interface SealMeta {
-  schema: typeof SEAL_SCHEMA;
+  schema: typeof SEAL_SCHEMA | typeof LEGACY_SEAL_SCHEMA;
   sealId: string;
   projectKey: string;
   versionId: string;
   versionName: string;
-  /** SHA-256 of the canonical JSON of the snapshot. */
+  /** SHA-256 of the stored canonical JSON (schema 2: the sealed document; schema 1: the snapshot). */
   sha256: string;
   sealedAt: string;
   sealedBy: SealPerson;
@@ -47,7 +52,15 @@ export interface SealMeta {
 }
 
 export type LoadedSeal =
-  | { meta: SealMeta; snapshot: PackSnapshot; verified: true }
+  | {
+      meta: SealMeta;
+      snapshot: PackSnapshot;
+      verified: true;
+      /** True for a first-schema seal, whose fingerprint does not cover who sealed it and when. */
+      legacy: boolean;
+      /** The exact stored text the fingerprint was computed over. */
+      json: string;
+    }
   | { meta: SealMeta; snapshot: null; verified: false; problem: string };
 
 export interface SaveSealInput {
@@ -113,7 +126,7 @@ export function createSealStore(kv: KeyValueStore, options: { maxChunkChars?: nu
 
   return {
     async save({ snapshot, sealedBy, sealedAt, policySource }) {
-      const text = canonicalJson(snapshot);
+      const text = canonicalJson(buildSealedDocument({ pack: snapshot, sealedAt, sealedBy, policySource }));
       const fingerprint = sha256(text);
       const sealId = sealIdFor(Date.parse(sealedAt), fingerprint);
       const parts = splitText(text, maxChunkChars);
@@ -158,7 +171,25 @@ export function createSealStore(kv: KeyValueStore, options: { maxChunkChars?: nu
       if (sha256(text) !== meta.sha256) {
         return { meta, snapshot: null, verified: false, problem: 'The stored pack no longer matches its SHA-256 fingerprint.' };
       }
-      return { meta, snapshot: JSON.parse(text) as PackSnapshot, verified: true };
+      if (meta.schema === LEGACY_SEAL_SCHEMA) {
+        return { meta, snapshot: JSON.parse(text) as PackSnapshot, verified: true, legacy: true, json: text };
+      }
+      const document = JSON.parse(text) as SealedDocument;
+      const matches =
+        document.schema === SEALED_SCHEMA &&
+        document.sealedAt === meta.sealedAt &&
+        document.sealedBy?.accountId === meta.sealedBy.accountId &&
+        document.sealedBy?.displayName === meta.sealedBy.displayName &&
+        document.policySource === meta.policySource;
+      if (!matches) {
+        return {
+          meta,
+          snapshot: null,
+          verified: false,
+          problem: 'The seal record (who sealed it, when, or with which policy) does not match the fingerprinted pack.'
+        };
+      }
+      return { meta, snapshot: document.pack, verified: true, legacy: false, json: text };
     }
   };
 }

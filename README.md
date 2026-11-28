@@ -72,11 +72,13 @@ paraphrased above, not quoted.
 
 ### Sealed evidence packs
 
-Sealing stores a canonical JSON snapshot of the release evaluation (verdicts, evidence sentences, approvers, the policy
-used) together with its SHA-256, who sealed it (account id and name) and when. The pack is stored in Forge storage, split
+Sealing stores a canonical JSON document of the release evaluation (verdicts, evidence sentences, approvers, the policy
+used) together with who sealed it (account id and name) and when, and the SHA-256 of that whole document, so a later
+change to the evidence, the policy, the sealer or the time is detected. The pack is stored in Forge storage, split
 into parts below the 240 KiB value limit; reading a seal recomputes the SHA-256 and reports any mismatch. **Check drift**
 rebuilds the evidence now and lists work items added or removed since sealing, changed verdicts and changed control
-statuses. **Export** shows the pack as Markdown (a report for working papers), CSV (one row per work item) and JSON,
+statuses; a change whose only difference is that the emergency follow-up window (C7) closed after sealing is labelled
+**time-based**, because nobody changed the work item. **Export** shows the pack as Markdown (a report for working papers), CSV (one row per work item) and JSON,
 each in a read-only text box to copy. The JSON is byte-for-byte the fingerprinted text: saved as a file without a
 trailing newline, `sha256sum <file>.json` prints the seal's SHA-256.
 
@@ -108,6 +110,17 @@ plus linked test and risk work items, and Confluence risk pages in the space "PA
 so the history is genuine: self-approvals, an approval revoked by rework, edits after approval, a missing risk
 assessment, an approval after release, and an emergency change without follow-up. It reads the email and API token from
 `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` or `~/.config/codegeist-2026/atlassian-api-token.json` and never prints them.
+
+### What the fingerprint proves, and what it does not
+
+- It proves that the stored pack, who sealed it, when, and the policy used have not changed since sealing: reading a
+  seal recomputes the SHA-256, and the JSON export reproduces it with `sha256sum`.
+- It does not prove that the evidence was evaluated by an honest app. Someone who can deploy a modified version of
+  the app to the site, or who controls the app's storage, could write a new, self-consistent pack with its own
+  fingerprint. To keep a seal tamper-evident outside the app, save the JSON export or its SHA-256 in your own records
+  (working papers, ticket, e-mail) when you seal.
+- The evidence itself comes from Jira's history, which Jira stamps with server time; ChangeProof does not add a
+  trusted timestamp of its own.
 
 ## Limits
 

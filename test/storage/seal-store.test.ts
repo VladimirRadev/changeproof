@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalJson } from '../../src/core/canonical-json';
 import { evaluateRelease } from '../../src/core/evaluate';
-import { buildPackSnapshot, fingerprintPack, type PackSnapshot } from '../../src/core/pack';
+import { sha256 } from '../../src/core/hash';
+import { buildPackSnapshot, buildSealedDocument, type PackSnapshot } from '../../src/core/pack';
 import { DEFAULT_POLICY } from '../../src/core/policy';
-import { createSealStore, sealIdFor, splitText, SEAL_SCHEMA } from '../../src/storage/seal-store';
+import { createSealStore, LEGACY_SEAL_SCHEMA, sealIdFor, splitText, SEAL_SCHEMA } from '../../src/storage/seal-store';
 import { memoryKv } from '../helpers/memory-kv';
 import { AS_OF, auditReadyRecord, record } from '../helpers/records';
 
@@ -44,31 +45,65 @@ describe('sealIdFor', () => {
 });
 
 describe('seal store', () => {
-  it('stores the canonical JSON of a pack with its SHA-256 and reads it back verified', async () => {
+  it('stores the canonical JSON of the pack, who sealed it and when, with its SHA-256, and reads it back verified', async () => {
     const kv = memoryKv();
     const store = createSealStore(kv);
     const pack = snapshot();
-    const meta = await store.save({ snapshot: pack, sealedBy, sealedAt: '2026-11-28T12:00:00.000Z', policySource: 'project' });
+    const sealedAt = '2026-11-28T12:00:00.000Z';
+    const meta = await store.save({ snapshot: pack, sealedBy, sealedAt, policySource: 'project' });
+    const json = canonicalJson(buildSealedDocument({ pack, sealedAt, sealedBy, policySource: 'project' }));
 
     expect(meta).toEqual({
       schema: SEAL_SCHEMA,
-      sealId: sealIdFor(Date.parse('2026-11-28T12:00:00.000Z'), fingerprintPack(pack)),
+      sealId: sealIdFor(Date.parse(sealedAt), sha256(json)),
       projectKey: 'PAY',
       versionId: '10020',
       versionName: '2.4',
-      sha256: fingerprintPack(pack),
-      sealedAt: '2026-11-28T12:00:00.000Z',
+      sha256: sha256(json),
+      sealedAt,
       sealedBy,
       policySource: 'project',
       chunks: 1,
-      length: canonicalJson(pack).length,
+      length: json.length,
       summary: pack.summary
     });
     // Parts first, the metadata last, so a seal never becomes visible before its content.
     expect(kv.writes).toEqual([`sealchunk:PAY:10020:${meta.sealId}:0`, `sealmeta:PAY:10020:${meta.sealId}`]);
 
     const loaded = await store.load('PAY', '10020', meta.sealId);
-    expect(loaded).toEqual({ meta, snapshot: pack, verified: true });
+    expect(loaded).toEqual({ meta, snapshot: pack, verified: true, legacy: false, json });
+  });
+
+  it('fingerprints who sealed the pack and when, so changing the seal record is detected (finding 18)', async () => {
+    const kv = memoryKv();
+    const store = createSealStore(kv);
+    const meta = await store.save({ snapshot: snapshot(), sealedBy, sealedAt: '2026-11-28T12:00:00.000Z', policySource: 'default' });
+    const chunk = kv.data.get(`sealchunk:PAY:10020:${meta.sealId}:0`) as string;
+    expect(chunk).toContain('"sealedBy":{"accountId":"acc-auditor","displayName":"Ivy Auditor"}');
+    expect(chunk).toContain('"sealedAt":"2026-11-28T12:00:00.000Z"');
+
+    const metaKey = `sealmeta:PAY:10020:${meta.sealId}`;
+    kv.data.set(metaKey, { ...meta, sealedBy: { accountId: 'acc-mallory', displayName: 'Mallory' } });
+    expect(await store.load('PAY', '10020', meta.sealId)).toMatchObject({
+      verified: false,
+      problem: 'The seal record (who sealed it, when, or with which policy) does not match the fingerprinted pack.'
+    });
+    kv.data.set(metaKey, { ...meta, sealedAt: '2026-11-01T00:00:00.000Z' });
+    expect((await store.load('PAY', '10020', meta.sealId))?.verified).toBe(false);
+  });
+
+  it('still reads a seal written by the first version, whose fingerprint covers only the pack', async () => {
+    const kv = memoryKv();
+    const pack = snapshot();
+    const text = canonicalJson(pack);
+    const sealId = sealIdFor(Date.parse('2026-11-28T12:00:00.000Z'), sha256(text));
+    kv.data.set(`sealchunk:PAY:10020:${sealId}:0`, text);
+    const meta = {
+      schema: LEGACY_SEAL_SCHEMA, sealId, projectKey: 'PAY', versionId: '10020', versionName: '2.4', sha256: sha256(text),
+      sealedAt: '2026-11-28T12:00:00.000Z', sealedBy, policySource: 'default', chunks: 1, length: text.length, summary: pack.summary
+    };
+    kv.data.set(`sealmeta:PAY:10020:${sealId}`, meta);
+    expect(await createSealStore(kv).load('PAY', '10020', sealId)).toEqual({ meta, snapshot: pack, verified: true, legacy: true, json: text });
   });
 
   it('splits a large pack into several parts that stay under the storage limit', async () => {
@@ -76,7 +111,7 @@ describe('seal store', () => {
     const store = createSealStore(kv, { maxChunkChars: 500 });
     const pack = snapshot(Array.from({ length: 6 }, (_, i) => `PAY-${i + 1}`));
     const meta = await store.save({ snapshot: pack, sealedBy, sealedAt: '2026-11-28T12:00:00.000Z', policySource: 'default' });
-    expect(meta.chunks).toBe(Math.ceil(canonicalJson(pack).length / 500));
+    expect(meta.chunks).toBe(Math.ceil(meta.length / 500));
     expect(meta.chunks).toBeGreaterThan(3);
     const loaded = await store.load('PAY', '10020', meta.sealId);
     expect(loaded?.verified).toBe(true);

@@ -51,7 +51,10 @@ describe('release service', () => {
   it('seals the current evidence and lists the seal', async () => {
     const { service } = setup();
     const { seal, evidence } = await service.seal('CPT', '10000', FIXTURE_SITE, sealer);
-    expect(seal).toMatchObject({ projectKey: 'CPT', versionId: '10000', versionName: '1.0', sealedBy: sealer, sha256: evidence.sha256 });
+    expect(seal).toMatchObject({ projectKey: 'CPT', versionId: '10000', versionName: '1.0', sealedBy: sealer });
+    // The seal fingerprint also covers who sealed and when, so it differs from the evidence-only fingerprint.
+    expect(seal.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(seal.sha256).not.toBe(evidence.sha256);
     expect(seal.sealedAt).toBe('2026-11-29T00:00:00.000Z');
     expect((await service.seals('CPT', '1.0')).map((s) => s.sealId)).toEqual([seal.sealId]);
   });
@@ -63,14 +66,15 @@ describe('release service', () => {
 
     const clean = await service.drift('CPT', '1.0', FIXTURE_SITE);
     expect(clean).toMatchObject({ seal: { sealId: seal.sealId }, verified: true, drift: { identical: true } });
-    expect(clean.currentSha256).toBe(seal.sha256);
+    expect(clean.sealedEvidenceSha256).toBe(clean.currentSha256);
+    expect(clean.legacy).toBe(false);
 
     policy = resolvePolicy({ testedLabel: 'never-used-label' });
     const drifted = await service.drift('CPT', '1.0', FIXTURE_SITE, seal.sealId);
     expect(drifted.verified).toBe(true);
     expect(drifted.drift?.identical).toBe(false);
     expect(drifted.drift?.policyChanged).toBe(true);
-    expect(drifted.currentSha256).not.toBe(seal.sha256);
+    expect(drifted.currentSha256).not.toBe(drifted.sealedEvidenceSha256);
   });
 
   it('refuses to compare with a seal that failed its integrity check', async () => {

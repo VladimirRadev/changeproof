@@ -126,8 +126,39 @@ export function buildPackSnapshot({ projectKey, version, policy, release }: Buil
   };
 }
 
+/** Fingerprint of the evidence alone: equal for equal evidence, whenever and by whom it is evaluated. */
 export function fingerprintPack(snapshot: PackSnapshot): string {
   return sha256(canonicalJson(snapshot));
+}
+
+export const SEALED_SCHEMA = 'changeproof.sealed-pack/1' as const;
+
+/**
+ * What a seal fingerprints: the evidence (with the policy used) together with who sealed
+ * it, when, and whether the policy was the project's or the default one. Changing any of
+ * these later changes the SHA-256.
+ */
+export interface SealedDocument {
+  schema: typeof SEALED_SCHEMA;
+  sealedAt: string;
+  sealedBy: PackPerson;
+  policySource: 'default' | 'project';
+  pack: PackSnapshot;
+}
+
+export function buildSealedDocument(input: {
+  pack: PackSnapshot;
+  sealedAt: string;
+  sealedBy: PackPerson;
+  policySource: 'default' | 'project';
+}): SealedDocument {
+  return {
+    schema: SEALED_SCHEMA,
+    sealedAt: input.sealedAt,
+    sealedBy: { accountId: input.sealedBy.accountId, displayName: input.sealedBy.displayName },
+    policySource: input.policySource,
+    pack: input.pack
+  };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

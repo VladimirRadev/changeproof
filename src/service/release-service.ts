@@ -46,7 +46,11 @@ export interface DriftReport {
   seal: SealMeta;
   verified: boolean;
   problem?: string;
+  /** True for a first-schema seal, whose fingerprint does not cover who sealed it and when. */
+  legacy?: boolean;
   drift: DriftSummary | null;
+  /** Evidence-only fingerprints, comparable with each other: the sealed evidence and the current one. */
+  sealedEvidenceSha256?: string;
   currentSha256: string;
   current: PackSummary;
   evaluatedAt: string;
@@ -156,7 +160,13 @@ export function createReleaseService(deps: ReleaseServiceDeps) {
         elapsedMs: evidence.elapsedMs
       };
       if (!loaded.verified) return { ...base, verified: false, problem: loaded.problem, drift: null };
-      return { ...base, verified: true, drift: summarizeDrift(diffPacks(loaded.snapshot, evidence.snapshot)) };
+      return {
+        ...base,
+        verified: true,
+        legacy: loaded.legacy,
+        sealedEvidenceSha256: fingerprintPack(loaded.snapshot),
+        drift: summarizeDrift(diffPacks(loaded.snapshot, evidence.snapshot))
+      };
     },
 
     async exportFiles(projectKey: string, ref: string, siteUrl: string, sealId?: string): Promise<ExportResult> {
@@ -173,7 +183,8 @@ export function createReleaseService(deps: ReleaseServiceDeps) {
         snapshot: loaded.snapshot,
         seal: { sealId: meta.sealId, sha256: meta.sha256, sealedAt: meta.sealedAt, sealedBy: meta.sealedBy },
         generatedAt: deps.now(),
-        siteUrl
+        siteUrl,
+        sealedJson: loaded.json
       });
       return { ...files, source: 'sealed', seal: meta };
     }
