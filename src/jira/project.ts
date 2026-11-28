@@ -106,6 +106,9 @@ export async function fetchCurrentUser(api: JiraProjectApi): Promise<CurrentUser
  * (ADMINISTER_PROJECTS) or a Jira administrator (ADMINISTER), the same people Jira lets
  * open the project settings.
  */
+export const NOT_ADMIN_SEAL =
+  'Only project administrators or Jira administrators can seal an evidence pack. Ask one of them to seal this release.';
+
 export async function canAdministerProject(api: JiraProjectApi, projectKey: string): Promise<boolean> {
   const result = await api.getMyPermissions(checkProjectKey(projectKey), ['ADMINISTER_PROJECTS', 'ADMINISTER']);
   const has = (key: string): boolean => result.permissions?.[key]?.havePermission === true;

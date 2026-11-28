@@ -22,6 +22,8 @@ export interface ReleaseView {
   elapsedMs: number;
   /** Seals of this version, newest first. */
   seals: SealMeta[];
+  /** True when the viewer may seal: a project administrator or a Jira administrator. */
+  canSeal: boolean;
 }
 
 export interface DriftView {

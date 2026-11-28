@@ -500,7 +500,7 @@ const App = () => {
         <Stack space="space.300">
           <Summary view={view} />
           <Inline space="space.100" alignBlock="center" shouldWrap>
-            <Button appearance="primary" onClick={seal} isDisabled={busy !== null || loading}>
+            <Button appearance="primary" onClick={seal} isDisabled={!view.canSeal || busy !== null || loading}>
               {busy === 'seal' ? 'Sealing…' : 'Seal evidence pack'}
             </Button>
             <Button onClick={() => checkDrift()} isDisabled={!latestSeal || busy !== null || loading}>
@@ -515,6 +515,11 @@ const App = () => {
               </Text>
             )}
           </Inline>
+          {!view.canSeal && (
+            <Text size="small" color="color.text.subtle">
+              Only project administrators and Jira administrators can seal. You can view, check drift and export.
+            </Text>
+          )}
           {drift && <DriftResult report={drift} timeZone={timeZone} />}
 
           <Stack space="space.150">

@@ -10,7 +10,7 @@ import { formatUtc } from '../core/time';
 import { CONTROL_IDS, type ControlId, type ControlResult } from '../core/types';
 import type { JiraApi, JiraProjectApi } from '../jira/api';
 import { fetchChangeRecord } from '../jira/fetch';
-import { fetchCurrentUser, fetchSiteUrl } from '../jira/project';
+import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_SEAL } from '../jira/project';
 import { describeError, errorDetail } from '../resolvers/errors';
 import type { ReleaseService } from '../service/release-service';
 import type { PolicyReader } from '../storage/policy-store';
@@ -200,8 +200,9 @@ export async function sealEvidencePack(deps: ActionDeps, payload: ActionPayload,
   const unknownCaller = { error: 'ChangeProof could not confirm who you are, so it did not seal the pack.' };
   if (!context.accountId) return unknownCaller;
   return run(deps, `seal-evidence-pack ${inputs.projectKey} ${inputs.version}`, async () => {
-    const me = await fetchCurrentUser(deps.jira);
+    const [me, admin] = await Promise.all([fetchCurrentUser(deps.jira), canAdministerProject(deps.jira, inputs.projectKey)]);
     if (me.accountId !== context.accountId) return unknownCaller;
+    if (!admin) return { error: NOT_ADMIN_SEAL };
     const siteUrl = await fetchSiteUrl(deps.jira);
     const { seal } = await deps.service.seal(inputs.projectKey, inputs.version, siteUrl, me);
     return {

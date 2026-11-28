@@ -60,6 +60,19 @@ describe('release page resolver', () => {
     expect(response.view.seals.map((s) => s.sealId)).toEqual([response.seal.sealId]);
   });
 
+  it('seals only for project or Jira administrators, and tells the page who may seal (finding 3)', async () => {
+    const { deps } = setup({ getMyPermissions: async () => ({ permissions: { ADMINISTER_PROJECTS: { havePermission: false } } }) });
+    expect(await sealRelease(deps, ctx, '10000')).toEqual({
+      ok: false,
+      error: 'Only project administrators or Jira administrators can seal an evidence pack. Ask one of them to seal this release.'
+    });
+    const view = await getRelease(deps, ctx, '10000');
+    expect(view.ok && view.view.canSeal).toBe(false);
+    expect(view.ok && view.view.seals).toEqual([]);
+    const admin = await getRelease(setup().deps, ctx, '10000');
+    expect(admin.ok && admin.view.canSeal).toBe(true);
+  });
+
   it('refuses to seal when the caller cannot be identified', async () => {
     const { deps } = setup();
     expect(await sealRelease(deps, { ...ctx, accountId: undefined }, '10000')).toEqual({

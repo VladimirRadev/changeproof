@@ -5,7 +5,7 @@
  * from the page payload.
  */
 import type { JiraProjectApi } from '../jira/api';
-import { fetchCurrentUser, fetchSiteUrl } from '../jira/project';
+import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_SEAL } from '../jira/project';
 import type { ReleaseService } from '../service/release-service';
 import type {
   DriftResponse,
@@ -47,7 +47,10 @@ async function siteUrlOf(deps: ReleasePageDeps): Promise<string> {
 
 async function view(deps: ReleasePageDeps, projectKey: string, versionId: string, siteUrl: string): Promise<ReleaseView> {
   const evidence = await deps.service.evaluate(projectKey, versionId, siteUrl);
-  const seals = await deps.service.seals(projectKey, evidence.version.id);
+  const [seals, canSeal] = await Promise.all([
+    deps.service.seals(projectKey, evidence.version.id),
+    canAdministerProject(deps.jira, projectKey)
+  ]);
   return {
     projectKey,
     version: evidence.version,
@@ -56,7 +59,8 @@ async function view(deps: ReleasePageDeps, projectKey: string, versionId: string
     sha256: evidence.sha256,
     evaluatedAt: evidence.evaluatedAt,
     elapsedMs: evidence.elapsedMs,
-    seals
+    seals,
+    canSeal
   };
 }
 
@@ -81,8 +85,9 @@ export async function sealRelease(deps: ReleasePageDeps, ctx: PageContext, versi
   const unknownCaller: Failure = { ok: false, error: 'ChangeProof could not confirm who you are, so it did not seal the pack.' };
   if (!accountId) return unknownCaller;
   return run(deps, `sealing ${projectKey} version ${versionId}`, async () => {
-    const me = await fetchCurrentUser(deps.jira);
+    const [me, admin] = await Promise.all([fetchCurrentUser(deps.jira), canAdministerProject(deps.jira, projectKey)]);
     if (me.accountId !== accountId) return unknownCaller;
+    if (!admin) return { ok: false as const, error: NOT_ADMIN_SEAL };
     const siteUrl = await siteUrlOf(deps);
     const { seal } = await deps.service.seal(projectKey, versionId, siteUrl, me);
     return { ok: true as const, seal, view: await view(deps, projectKey, versionId, siteUrl) };

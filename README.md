@@ -66,7 +66,7 @@ paraphrased above, not quoted.
 |---|---|
 | **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown automatically on every work item. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", that expands to all seven controls. |
 | **Work item panel "ChangeProof"** (`jira:issuePanel`) | The full control list with evidence, findings and links. Add it to a work item from the app actions button under the work item title. |
-| **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close. **Seal evidence pack**, **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals. |
+| **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close. **Seal evidence pack** (project and Jira administrators only), **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals; everyone who can browse the project can view, check drift and export. |
 | **Space settings → Apps → ChangeProof** (`jira:projectSettingsPage`) | Every policy rule with help text and validation. Project administrators and Jira administrators can save; everyone else sees it read-only. |
 | **Rovo chat → agent "ChangeProof Auditor"** (`rovo:agent`) | Questions in plain language, answered from the same evidence. |
 
@@ -94,7 +94,8 @@ Open Rovo chat on a site where the app is installed, choose **Agents → ChangeP
 Actions: `get-change-evidence` (one work item), `get-release-evidence` (one version), `list-control-gaps` (one version,
 optionally one control) and `seal-evidence-pack` (a CREATE action, so Rovo asks the user to confirm before sealing).
 The actions read Jira as the person chatting and return compact JSON with verdicts, evidence sentences and links, which
-the agent quotes. The seal is recorded under the account from the Forge context, never from chat input.
+the agent quotes. The seal is recorded under the account from the Forge context, never from chat input, and only a project administrator
+or Jira administrator (checked with Jira as that user) can seal.
 
 ## Install
 

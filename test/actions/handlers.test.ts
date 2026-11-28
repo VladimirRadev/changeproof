@@ -187,6 +187,21 @@ describe('seal-evidence-pack', () => {
     expect('error' in release ? null : release.latestSeal?.sha256).toBe(result.sha256);
   });
 
+  it('seals only for project or Jira administrators, checked as the calling user (finding 3)', async () => {
+    const asked: string[][] = [];
+    const { deps } = setup({
+      getMyPermissions: async (_key, permissions) => {
+        asked.push([...permissions]);
+        return { permissions: { ADMINISTER_PROJECTS: { havePermission: false }, ADMINISTER: { havePermission: false } } };
+      }
+    });
+    expect(await sealEvidencePack(deps, { projectKey: 'CPT', version: '1.0' }, { accountId: FIXTURE_ACCOUNT })).toEqual({
+      error: 'Only project administrators or Jira administrators can seal an evidence pack. Ask one of them to seal this release.'
+    });
+    expect(asked).toEqual([['ADMINISTER_PROJECTS', 'ADMINISTER']]);
+    expect(await deps.service.seals('CPT', '1.0')).toEqual([]);
+  });
+
   it('never trusts an account id from the inputs', async () => {
     const { deps } = setup();
     expect(await sealEvidencePack(deps, { projectKey: 'CPT', version: '1.0', accountId: FIXTURE_ACCOUNT }, {})).toEqual({
