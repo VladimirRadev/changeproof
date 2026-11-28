@@ -24,6 +24,8 @@ export interface ReleaseView {
   seals: SealMeta[];
   /** True when the viewer may seal: a project administrator or a Jira administrator. */
   canSeal: boolean;
+  /** Work items of the version the viewer cannot see (a count only), or null when unknown. */
+  hiddenCount: number | null;
 }
 
 export interface DriftView {

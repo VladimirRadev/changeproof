@@ -19,7 +19,8 @@ const jira: JiraApi & JiraProjectApi = {
   getProjectVersions: async () => [],
   getMyself: async () => ({ accountId: 'me' }),
   getServerInfo: async () => ({ baseUrl: FIXTURE_SITE }),
-  getMyPermissions: async () => ({})
+  getMyPermissions: async () => ({}),
+  countIssuesAsApp: async () => ({ count: 0, isLast: true })
 };
 
 const deps = (overrides: Partial<Parameters<typeof loadChangeEvidence>[0]> = {}) => ({

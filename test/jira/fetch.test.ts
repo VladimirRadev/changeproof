@@ -7,6 +7,7 @@ import {
   ISSUE_FIELDS,
   mapLimit,
   MAX_RELEASE_ISSUES,
+  countReleaseIssuesAsApp,
   PageLimitError,
   ReleaseTooLargeError,
   visibleIssueKeys
@@ -208,6 +209,29 @@ describe('mapLimit', () => {
       if (n === 2) throw new Error('boom');
       return n;
     })).rejects.toThrow('boom');
+  });
+});
+
+describe('countReleaseIssuesAsApp (finding 16)', () => {
+  it('counts the work items of a version as the app, page by page, without reading their content', async () => {
+    const asked: (string | undefined)[] = [];
+    const count = await countReleaseIssuesAsApp(
+      {
+        async countIssuesAsApp(jql, nextPageToken) {
+          asked.push(nextPageToken);
+          expect(jql).toBe('project = "PAY" AND fixVersion = 10020');
+          return nextPageToken ? { count: 3, isLast: true } : { count: 1000, nextPageToken: 'p2' };
+        }
+      },
+      { projectKey: 'PAY', version: { id: '10020' } }
+    );
+    expect(count).toBe(1003);
+    expect(asked).toEqual([undefined, 'p2']);
+  });
+
+  it('throws at the page limit instead of returning part of the count', async () => {
+    const api = { countIssuesAsApp: async () => ({ count: 1000, nextPageToken: 'again' }) };
+    await expect(countReleaseIssuesAsApp(api, { projectKey: 'PAY', version: { id: '1' } })).rejects.toThrow(PageLimitError);
   });
 });
 

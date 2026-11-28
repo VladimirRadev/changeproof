@@ -65,7 +65,8 @@ async function viewOf(deps: ReleasePageDeps, evidence: ReleaseEvidence): Promise
     evaluatedAt: evidence.evaluatedAt,
     elapsedMs: evidence.elapsedMs,
     seals,
-    canSeal
+    canSeal,
+    hiddenCount: evidence.hiddenCount
   };
 }
 

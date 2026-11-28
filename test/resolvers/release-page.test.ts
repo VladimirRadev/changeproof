@@ -37,9 +37,10 @@ describe('release page resolver', () => {
   });
 
   it('returns the evaluated release with its seals', async () => {
-    const { deps } = setup();
+    const { deps } = setup({ countIssuesAsApp: async () => ({ count: 4, isLast: true }) });
     const response = await getRelease(deps, ctx, '10000');
     if (!response.ok) throw new Error(response.error);
+    expect(response.view.hiddenCount).toBe(2);
     expect(response.view.release.total).toBe(2);
     expect(response.view.seals).toEqual([]);
     expect(response.view.version.name).toBe('1.0');

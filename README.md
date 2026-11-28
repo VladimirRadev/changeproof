@@ -139,7 +139,9 @@ assessment, an approval after release, and an emergency change without follow-up
 - **Respects Jira permissions.** Every Jira read runs as the person viewing the page or chatting (`asUser`), so nobody
   sees evidence for work items they cannot open. A sealed pack may hold work items a later viewer cannot open: drift
   and export then ask Jira, as that viewer, which sealed work items they can see, show only those, and say "N sealed
-  work items are hidden from you" (such an export is no longer the exact sealed text, and says so).
+  work items are hidden from you" (such an export is no longer the exact sealed text, and says so). The release page
+  also says "N work items in this version are hidden from you": the app counts the version's work items as itself
+  (an id-only search, so only the number is used) and compares the count with what the viewer's own search returned.
 - **Scopes and why:**
   - `read:jira-work`: work items, changelogs, comments, links, versions, statuses, and the permission check for the
     settings page.

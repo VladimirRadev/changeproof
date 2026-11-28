@@ -155,6 +155,7 @@ export async function getReleaseEvidence(deps: ActionDeps, payload: ActionPayloa
         approver: c.approval?.by?.displayName ?? 'none',
         gaps: c.controls.filter((x) => x.status === 'FAIL' || x.status === 'WARN').map((x) => `${x.id} ${x.status}`)
       })),
+      hiddenFromYou: evidence.hiddenCount,
       latestSeal: latest
         ? { sealedAt: formatUtc(latest.sealedAt), sealedBy: latest.sealedBy.displayName, sha256: latest.sha256 }
         : null,

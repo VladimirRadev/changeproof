@@ -50,6 +50,17 @@ export interface JiraProjectApi {
   getServerInfo(): Promise<RawServerInfo>;
   /** `GET /rest/api/3/mypermissions?projectKey&permissions` */
   getMyPermissions(projectKey: string, permissions: readonly string[]): Promise<RawMyPermissions>;
+  /**
+   * One page of `POST /rest/api/3/search/jql` as the APP (ids only), reduced to a count: how
+   * many work items match, whatever the viewer may see. Never returns content.
+   */
+  countIssuesAsApp(jql: string, nextPageToken?: string): Promise<IssueCountPage>;
+}
+
+export interface IssueCountPage {
+  count: number;
+  nextPageToken?: string;
+  isLast?: boolean;
 }
 
 export class JiraApiError extends Error {

@@ -93,6 +93,23 @@ describe('release service', () => {
     expect(evidence.policySource).toBe('default');
   });
 
+  it('counts the work items of the version the viewer cannot see, as a number only (finding 16)', async () => {
+    const { service } = setup();
+    expect((await service.evaluate('CPT', '1.0', FIXTURE_SITE)).hiddenCount).toBe(0);
+
+    const more = setup({ jira: fakeJira({ countIssuesAsApp: async () => ({ count: 5, isLast: true }) }) });
+    expect((await more.service.evaluate('CPT', '1.0', FIXTURE_SITE)).hiddenCount).toBe(3);
+
+    const failing = setup({
+      jira: fakeJira({
+        countIssuesAsApp: async () => {
+          throw new Error('app has no access');
+        }
+      })
+    });
+    expect((await failing.service.evaluate('CPT', '1.0', FIXTURE_SITE)).hiddenCount).toBeNull();
+  });
+
   it('reports a version that does not exist', async () => {
     const { service } = setup();
     await expect(service.evaluate('CPT', '9.9', FIXTURE_SITE)).rejects.toThrow(VersionNotFoundError);

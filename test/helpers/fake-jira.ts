@@ -44,6 +44,10 @@ export function fakeJira(
     getMyself: async () => ({ accountId: FIXTURE_ACCOUNT, displayName: 'Vladimir Radev', accountType: 'atlassian' }),
     getServerInfo: async () => ({ baseUrl: 'https://changeproof-test.atlassian.net' }),
     getMyPermissions: async () => ({ permissions: { ADMINISTER_PROJECTS: { havePermission: true } } }),
+    async countIssuesAsApp(jql) {
+      calls.push(`count-as-app ${jql}`);
+      return { count: jql.includes('fixVersion = 10000') ? 2 : 0, isLast: true };
+    },
     ...overrides
   };
   return Object.assign(api, { calls });

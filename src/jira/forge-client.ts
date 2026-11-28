@@ -30,7 +30,11 @@ async function readJson<T>(response: APIResponse, operation: string): Promise<T>
 
 const JSON_HEADERS = { Accept: 'application/json' };
 
+/** Ids only, as many per page as Jira allows for an id-only search. */
+const COUNT_PAGE_SIZE = 1000;
+
 export function createForgeJiraApi(): JiraApi & JiraProjectApi {
+  const app = api.asApp();
   const user = api.asUser();
   const jira = { requestJira: (...args: Parameters<typeof user.requestJira>) => withRetry(() => user.requestJira(...args)) };
   return {
@@ -90,6 +94,18 @@ export function createForgeJiraApi(): JiraApi & JiraProjectApi {
     async getServerInfo() {
       const response = await jira.requestJira(route`/rest/api/3/serverInfo`, { headers: JSON_HEADERS });
       return readJson<RawServerInfo>(response, 'server info');
+    },
+    async countIssuesAsApp(jql, nextPageToken) {
+      const response = await withRetry(() =>
+        app.requestJira(route`/rest/api/3/search/jql`, {
+          method: 'POST',
+          headers: { ...JSON_HEADERS, 'Content-Type': 'application/json' },
+          // No fields: Jira returns only issue ids, and only their number leaves this function.
+          body: JSON.stringify({ jql, maxResults: COUNT_PAGE_SIZE, ...(nextPageToken ? { nextPageToken } : {}) })
+        })
+      );
+      const page = await readJson<RawSearchPage>(response, 'JQL count');
+      return { count: page.issues?.length ?? 0, ...(page.nextPageToken ? { nextPageToken: page.nextPageToken } : {}), ...(page.isLast !== undefined ? { isLast: page.isLast } : {}) };
     },
     async getMyPermissions(projectKey, permissions) {
       const response = await jira.requestJira(

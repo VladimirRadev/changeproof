@@ -19,6 +19,7 @@ function projectApi(overrides: Partial<JiraProjectApi> = {}): JiraProjectApi {
     getMyself: async () => ({ accountId: 'acc-me', displayName: 'Me Myself', accountType: 'atlassian' }),
     getServerInfo: async () => ({ baseUrl: 'https://acme.atlassian.net/' }),
     getMyPermissions: async () => ({ permissions: { ADMINISTER_PROJECTS: { havePermission: true } } }),
+    countIssuesAsApp: async () => ({ count: 0, isLast: true }),
     ...overrides
   };
 }

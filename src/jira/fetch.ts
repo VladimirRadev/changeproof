@@ -4,7 +4,7 @@
  * version details and status categories. Release reads use the enhanced JQL search.
  */
 import type { ChangeRecord, FixVersion, StatusCategory } from '../core/types';
-import type { JiraApi } from './api';
+import type { JiraApi, JiraProjectApi } from './api';
 import { buildChangeRecord, mapStatusCategories, mapVersion } from './mapping';
 import type { RawComment, RawHistory, RawIssue } from './raw-types';
 
@@ -220,4 +220,24 @@ export async function visibleIssueKeys(api: JiraApi, keys: readonly string[]): P
     }
   }
   return visible;
+}
+
+/**
+ * How many work items the version holds as the APP sees them (a number only). The release
+ * page compares it with what the viewer's own search returned, to say how many are hidden.
+ */
+export async function countReleaseIssuesAsApp(
+  api: Pick<JiraProjectApi, 'countIssuesAsApp'>,
+  selector: ReleaseSelector
+): Promise<number> {
+  const jql = buildReleaseJql(selector.projectKey, selector.version).replace(/ ORDER BY .*$/, '');
+  let total = 0;
+  let nextPageToken: string | undefined;
+  for (let page = 0; ; page++) {
+    if (page >= MAX_PAGES) throw new PageLimitError('The count of the work items of this version has');
+    const result = await api.countIssuesAsApp(jql, nextPageToken);
+    total += result.count;
+    nextPageToken = result.nextPageToken;
+    if (result.isLast === true || !nextPageToken) return total;
+  }
 }

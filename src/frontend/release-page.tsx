@@ -533,6 +533,15 @@ const App = () => {
 
       {view && (
         <Stack space="space.300">
+          {view.hiddenCount !== null && view.hiddenCount > 0 && (
+            <SectionMessage appearance="information">
+              <Text>
+                {view.hiddenCount === 1 ? '1 work item in this version is' : `${view.hiddenCount} work items in this version are`} hidden
+                from you: Jira does not let you see them, so ChangeProof does not evaluate them here. The numbers below cover only
+                the work items you can see.
+              </Text>
+            </SectionMessage>
+          )}
           <Summary view={view} />
           <Inline space="space.100" alignBlock="center" shouldWrap>
             <Button appearance="primary" onClick={seal} isDisabled={!view.canSeal || busy !== null || loading}>

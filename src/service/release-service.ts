@@ -11,7 +11,7 @@ import { buildPackSnapshot, diffPacks, filterPack, fingerprintPack, type PackSna
 import type { Policy } from '../core/policy';
 import type { ReleaseEvaluation } from '../core/types';
 import type { JiraApi, JiraProjectApi } from '../jira/api';
-import { fetchReleaseRecords, visibleIssueKeys } from '../jira/fetch';
+import { countReleaseIssuesAsApp, fetchReleaseRecords, visibleIssueKeys } from '../jira/fetch';
 import { fetchProjectVersions, findVersion, type ProjectVersion } from '../jira/project';
 import type { PolicySource } from '../shared/panel-contract';
 import type { PolicyReader } from '../storage/policy-store';
@@ -40,6 +40,8 @@ export interface ReleaseEvidence {
   sha256: string;
   evaluatedAt: string;
   elapsedMs: number;
+  /** Work items of the version the viewer cannot see (a count only), or null when it could not be counted. */
+  hiddenCount: number | null;
 }
 
 export interface DriftReport {
@@ -86,13 +88,11 @@ export function createReleaseService(deps: ReleaseServiceDeps) {
 
   async function evaluateVersion(projectKey: string, target: ProjectVersion, siteUrl: string): Promise<ReleaseEvidence> {
     const started = deps.clock();
-    const [{ policy, source }, records] = await Promise.all([
+    const selector = { projectKey, version: { id: target.id } };
+    const [{ policy, source }, records, appCount] = await Promise.all([
       deps.policies(projectKey),
-      fetchReleaseRecords(
-        deps.jira,
-        { projectKey, version: { id: target.id } },
-        { siteUrl, concurrency: deps.concurrency ?? DEFAULT_CONCURRENCY }
-      )
+      fetchReleaseRecords(deps.jira, selector, { siteUrl, concurrency: deps.concurrency ?? DEFAULT_CONCURRENCY }),
+      countReleaseIssuesAsApp(deps.jira, selector).catch(() => null)
     ]);
     const evaluatedAt = deps.now();
     const release = evaluateRelease(records, policy, { asOf: evaluatedAt });
@@ -111,7 +111,8 @@ export function createReleaseService(deps: ReleaseServiceDeps) {
       snapshot,
       sha256: fingerprintPack(snapshot),
       evaluatedAt,
-      elapsedMs: deps.clock() - started
+      elapsedMs: deps.clock() - started,
+      hiddenCount: appCount === null ? null : Math.max(0, appCount - records.length)
     };
   }
 
