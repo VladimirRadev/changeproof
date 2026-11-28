@@ -5,7 +5,7 @@ import { evaluateRelease } from '../../src/core/evaluate';
 import { csvCell, exportPack, markdownCell } from '../../src/core/export';
 import { buildPackSnapshot, fingerprintPack, type PackSnapshot } from '../../src/core/pack';
 import { DEFAULT_POLICY } from '../../src/core/policy';
-import { alice, AS_OF, auditReadyRecord, bob, record } from '../helpers/records';
+import { alice, AS_OF, auditReadyRecord, bob, comment, record } from '../helpers/records';
 
 const SITE = 'https://acme.atlassian.net';
 
@@ -72,11 +72,33 @@ describe('exportPack', () => {
     expect(markdown).toContain(`SHA-256 of the canonical JSON: \`${sha256}\``);
     expect(markdown).toContain('| Audit-ready | 1 of 2 (50 %) |');
     expect(markdown).toContain(`| [PAY-1](${SITE}/browse/PAY-1) | Rotate HSM key \\| SEPA | Alice Author | Bob Approver |`);
-    expect(markdown).toMatch(/\| \[PAY-2\]\(.*\) \| =HYPERLINK\("http:\/\/evil"\) \| Bob Approver \| — \| FAIL \| N\/A /);
-    expect(markdown).toContain('### PAY-2: =HYPERLINK("http://evil")');
+    expect(markdown).toMatch(/\| \[PAY-2\]\(.*\) \| =HYPERLINK\\\("http:\/\/evil"\\\) \| Bob Approver \| — \| FAIL \| N\/A /);
+    expect(markdown).toContain('### PAY-2: =HYPERLINK\\("http://evil"\\)');
     expect(markdown).toContain('- **C1 Approval recorded: FAIL.** No approval found');
     expect(markdown).toContain('- Approval statuses: Approved, Ready for release, Ready to deploy');
     expect(markdown.indexOf('### PAY-1')).toBe(-1);
+  });
+
+  it('escapes Markdown in text from Jira, so no image, link or HTML renders from it (finding 20)', () => {
+    const hostile = record({
+      key: 'PAY-3',
+      summary: '![pixel](https://evil.example/t.png) [click](https://evil.example) <img src=x> **bold** `code`',
+      assignee: { ...bob, displayName: '[Bob](https://evil.example)' },
+      comments: [comment('2026-11-05T10:00:00.000Z', alice, 'Approved ![x](https://evil.example/y.png)')]
+    });
+    const pack = buildPackSnapshot({
+      projectKey: 'PAY',
+      version: { id: '1', name: '2.5 <b>', releaseDate: null },
+      policy: DEFAULT_POLICY,
+      release: evaluateRelease([hostile], DEFAULT_POLICY, { asOf: AS_OF })
+    });
+    const { markdown } = exportPack({ snapshot: pack, seal: null, generatedAt: AS_OF, siteUrl: SITE });
+    expect(markdown).not.toMatch(/!\[(pixel|x)\]\(/);
+    expect(markdown).not.toMatch(/(^|[^\\])\[(click|Bob)\]\(/m);
+    expect(markdown).not.toMatch(/(^|[^\\])<(img|b)\b/m);
+    expect(markdown).toContain('\\!\\[pixel\\]\\(https://evil.example/t.png\\) \\[click\\]\\(https://evil.example\\) \\<img src=x\\>');
+    expect(markdown).toContain('\\*\\*bold\\*\\* \\`code\\`');
+    expect(markdown).toContain('# ChangeProof evidence pack: PAY 2.5 \\<b\\>');
   });
 
   it('marks an unsealed export as the current evidence', () => {

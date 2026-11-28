@@ -42,9 +42,16 @@ export function csvCell(value: string): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+/**
+ * Text from Jira (summaries, names, evidence quoting comments or link titles) as inert
+ * Markdown: line breaks flattened and every character that could start an image, a link,
+ * HTML, emphasis, code, a heading or a table cell escaped with a backslash.
+ */
 export function markdownCell(value: string): string {
-  return value.replace(/\|/g, '\\|').replace(/\s*\r?\n\s*/g, ' ');
+  return value.replace(/\s*\r?\n\s*/g, ' ').replace(/[\\`*_[\]()!<>#~|]/g, '\\$&');
 }
+
+const md = markdownCell;
 
 const fileSafe = (value: string): string => value.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
 const nameOf = (person: PackPerson | null | undefined): string => person?.displayName ?? '';
@@ -60,12 +67,15 @@ function percent(value: number | null): string {
 
 function markdownReport({ snapshot, seal, generatedAt, siteUrl }: ExportInput, sha256: string): string {
   const { summary, version, policy } = snapshot;
+  const list = (values: readonly string[]): string => md(values.join(', ')) || '(none)';
   const lines: string[] = [];
-  lines.push(`# ChangeProof evidence pack: ${snapshot.projectKey} ${version.name}`, '');
-  lines.push(`- Project ${snapshot.projectKey}, version ${version.name} ${version.releaseDate ? `(release date ${version.releaseDate})` : '(no release date)'}`);
+  lines.push(`# ChangeProof evidence pack: ${md(snapshot.projectKey)} ${md(version.name)}`, '');
+  lines.push(
+    `- Project ${md(snapshot.projectKey)}, version ${md(version.name)} ${version.releaseDate ? `(release date ${md(version.releaseDate)})` : '(no release date)'}`
+  );
   lines.push(
     seal
-      ? `- Sealed ${formatUtc(seal.sealedAt)} by ${seal.sealedBy.displayName} (account ${seal.sealedBy.accountId}), seal ${seal.sealId}`
+      ? `- Sealed ${formatUtc(seal.sealedAt)} by ${md(seal.sealedBy.displayName)} (account ${md(seal.sealedBy.accountId)}), seal ${md(seal.sealId)}`
       : `- Not sealed: current evidence generated ${formatUtc(generatedAt)}.`
   );
   lines.push(`- SHA-256 of the canonical JSON: \`${sha256}\` (run \`sha256sum\` on the JSON export to check it)`, '');
@@ -89,8 +99,8 @@ function markdownReport({ snapshot, seal, generatedAt, siteUrl }: ExportInput, s
     const statuses = entry.controls.map((c) => STATUS_LABEL[c.status]);
     const verdict = entry.verdict === 'AUDIT_READY' ? 'Audit-ready' : 'Not audit-ready';
     lines.push(
-      `| ${issueLink(entry.key, siteUrl)} | ${markdownCell(entry.summary)} | ${markdownCell(nameOf(entry.assignee)) || '—'} | ` +
-        `${markdownCell(nameOf(entry.approval?.by)) || '—'} | ${statuses.join(' | ')} | ${verdict} |`
+      `| ${issueLink(entry.key, siteUrl)} | ${md(entry.summary)} | ${md(nameOf(entry.assignee)) || '—'} | ` +
+        `${md(nameOf(entry.approval?.by)) || '—'} | ${statuses.join(' | ')} | ${verdict} |`
     );
   }
   lines.push('');
@@ -99,23 +109,26 @@ function markdownReport({ snapshot, seal, generatedAt, siteUrl }: ExportInput, s
   const withGaps = snapshot.changes.filter((e) => gapsOf(e).length > 0);
   if (withGaps.length === 0) lines.push('No gaps: every applicable control passes.', '');
   for (const entry of withGaps) {
-    lines.push(`### ${entry.key}: ${entry.summary}`, '');
+    lines.push(`### ${md(entry.key)}: ${md(entry.summary)}`, '');
     for (const control of gapsOf(entry)) {
-      lines.push(`- **${control.id} ${CONTROL_TITLES[control.id]}: ${STATUS_LABEL[control.status]}.** ${control.evidence}`);
-      for (const finding of control.findings) lines.push(`  - ${finding}`);
+      lines.push(`- **${control.id} ${CONTROL_TITLES[control.id]}: ${STATUS_LABEL[control.status]}.** ${md(control.evidence)}`);
+      for (const finding of control.findings) lines.push(`  - ${md(finding)}`);
     }
     lines.push('');
   }
 
   lines.push('## Policy used', '');
-  lines.push(`- Approval statuses: ${policy.approvalStatuses.join(', ') || '(none)'}`);
-  lines.push(`- Approval comment prefixes: ${policy.approvalCommentPrefixes.join(', ') || '(none)'}; keywords: ${policy.approvalCommentKeywords.join(', ') || '(none)'}`);
-  lines.push(`- Implementation statuses: ${policy.implementationStatuses.join(', ') || '(none)'}; rework revokes approval: ${policy.reworkRevokesApproval ? 'yes' : 'no'}`);
-  lines.push(`- Release day ends in time zone ${policy.releaseTimeZone}`);
-  lines.push(`- Fields frozen after approval: ${policy.frozenFields.join(', ')}`);
-  lines.push(`- Risk assessment: Confluence page of this site${policy.riskSpaceKey ? ` in space ${policy.riskSpaceKey}` : ''} or linked issue type ${policy.riskIssueTypes.join(', ') || '(none)'}; standard-change label "${policy.standardChangeLabel}"`);
-  lines.push(`- Test evidence: keyword "${policy.testKeyword}", label "${policy.testedLabel}"`);
-  lines.push(`- Emergency changes: label "${policy.emergencyLabel}", approval within ${policy.emergencyFollowUpDays} days after Done`);
+  lines.push(`- Approval statuses: ${list(policy.approvalStatuses)}`);
+  lines.push(`- Approval comment prefixes: ${list(policy.approvalCommentPrefixes)}; commands: ${list(policy.approvalCommentKeywords)}`);
+  lines.push(`- Implementation statuses: ${list(policy.implementationStatuses)}; rework revokes approval: ${policy.reworkRevokesApproval ? 'yes' : 'no'}`);
+  lines.push(`- Release day ends in time zone ${md(policy.releaseTimeZone)}`);
+  lines.push(`- Fields frozen after approval: ${list(policy.frozenFields)}`);
+  lines.push(
+    `- Risk assessment: Confluence page of this site${policy.riskSpaceKey ? ` in space ${md(policy.riskSpaceKey)}` : ''} or linked issue type ` +
+      `${list(policy.riskIssueTypes)}; standard-change label "${md(policy.standardChangeLabel)}"`
+  );
+  lines.push(`- Test evidence: keyword "${md(policy.testKeyword)}", label "${md(policy.testedLabel)}"`);
+  lines.push(`- Emergency changes: label "${md(policy.emergencyLabel)}", approval within ${policy.emergencyFollowUpDays} days after Done`);
   lines.push('');
   return lines.join('\n');
 }
