@@ -3,7 +3,7 @@
  * every work item in it, seal the evidence into a fingerprinted pack, check drift
  * against a seal, and export the pack for the auditor.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ForgeReconciler, {
   Box,
   Button,
@@ -38,6 +38,7 @@ import ForgeReconciler, {
 import { makeInvoke } from '@forge/bridge';
 import { CONTROL_IDS, type ChangeEvaluation, type ControlId, type ControlStatus } from '../core/types';
 import type { ProjectVersion } from '../jira/project';
+import { createLatestGuard } from '../shared/latest';
 import type { DriftView, ExportView, ReleaseDefs, ReleaseView } from '../shared/release-contract';
 import type { SealMeta } from '../storage/seal-store';
 import { ENABLE_HOW, formatLocal, StatusLozenge, STATUS_STYLE, VerdictLozenge } from './components/controls';
@@ -391,6 +392,8 @@ const App = () => {
   const [filter, setFilter] = useState<Filter>('all');
   const [notice, setNotice] = useState<string | null>(null);
   const [baselineId, setBaselineId] = useState<string | null>(null);
+  // Every answer belongs to one request; only the newest one may change the page (finding 17).
+  const guard = useRef(createLatestGuard()).current;
 
   // The baseline is the seal drift and export compare with: the newest one unless the person picks another.
   useEffect(() => {
@@ -412,15 +415,24 @@ const App = () => {
 
   const load = useCallback(() => {
     if (!versionId) return;
+    const isCurrent = guard.begin();
     setLoading(true);
+    // An action still running for the previous view is dropped by the guard, so it is no longer busy.
+    setBusy(null);
     setError(null);
     setDrift(null);
+    setFiles(null);
     setNotice(null);
+    setView((current) => (current?.version.id === versionId ? current : null));
     invoke('getRelease', { versionId })
-      .then((response) => (response.ok ? setView(response.view) : setError(response.error)))
-      .catch(() => setError('ChangeProof could not reach its backend. Try Refresh.'))
-      .finally(() => setLoading(false));
-  }, [versionId]);
+      .then((response) => {
+        if (!isCurrent()) return;
+        if (response.ok) setView(response.view);
+        else setError(response.error);
+      })
+      .catch(() => isCurrent() && setError('ChangeProof could not reach its backend. Try Refresh.'))
+      .finally(() => isCurrent() && setLoading(false));
+  }, [versionId, guard]);
 
   useEffect(() => {
     load();
@@ -430,7 +442,7 @@ const App = () => {
     if (!versionId) return;
     setBusy('seal');
     setDrift(null);
-    invoke('sealRelease', { versionId })
+    guarded(invoke('sealRelease', { versionId }))
       .then((response) => {
         if (!response.ok) return setError(response.error);
         setView(response.view);
@@ -443,10 +455,19 @@ const App = () => {
       .finally(() => setBusy(null));
   };
 
+  /**
+   * An action answer counts only while the page still shows the version it was asked for and
+   * no newer release read started; otherwise it is dropped (a never-settling promise).
+   */
+  const guarded = <T,>(request: Promise<T>): Promise<T> => {
+    const isCurrent = guard.begin();
+    return request.then((value) => (isCurrent() ? value : new Promise<T>(() => undefined)));
+  };
+
   const enable = () => {
     if (!versionId) return;
     setBusy('enable');
-    invoke('enableProject', { versionId })
+    guarded(invoke('enableProject', { versionId }))
       .then((response) => (response.ok ? setView(response.view) : setError(response.error)))
       .catch(() => setError('Enabling failed. Try again.'))
       .finally(() => setBusy(null));
@@ -456,7 +477,7 @@ const App = () => {
     if (!versionId) return;
     setBusy('drift');
     setNotice(null);
-    invoke('checkDrift', { versionId, ...(sealId ? { sealId } : {}) })
+    guarded(invoke('checkDrift', { versionId, ...(sealId ? { sealId } : {}) }))
       .then((response) => (response.ok ? setDrift(response.report) : setError(response.error)))
       .catch(() => setError('The drift check failed. Try again.'))
       .finally(() => setBusy(null));
@@ -465,7 +486,7 @@ const App = () => {
   const exportPack = (sealId?: string) => {
     if (!versionId) return;
     setBusy('export');
-    invoke('exportPack', { versionId, ...(sealId ? { sealId } : {}) })
+    guarded(invoke('exportPack', { versionId, ...(sealId ? { sealId } : {}) }))
       .then((response) => (response.ok ? setFiles(response.files) : setError(response.error)))
       .catch(() => setError('The export failed. Try again.'))
       .finally(() => setBusy(null));
@@ -550,7 +571,7 @@ const App = () => {
                 </Text>
                 {view.canSeal ? (
                   <Inline>
-                    <Button appearance="primary" onClick={enable} isDisabled={busy !== null}>
+                    <Button appearance="primary" onClick={enable} isDisabled={busy !== null || loading}>
                       {busy === 'enable' ? 'Enabling…' : 'Enable ChangeProof'}
                     </Button>
                   </Inline>
