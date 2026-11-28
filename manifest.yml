@@ -1,18 +1,22 @@
 modules:
   jira:issuePanel:
-    - key: changeproof-hello-world-issue-panel
-      resource: main
+    - key: changeproof-issue-panel
+      resource: issue-panel
       resolver:
-        function: resolver
+        function: issue-panel-resolver
       render: native
-      title: changeproof
+      title: ChangeProof
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   function:
-    - key: resolver
-      handler: index.handler
+    - key: issue-panel-resolver
+      handler: index.issuePanelHandler
 resources:
-  - key: main
-    path: src/frontend/index.jsx
+  - key: issue-panel
+    path: src/frontend/issue-panel.tsx
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
 app:
   runtime:
     name: nodejs24.x
