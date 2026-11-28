@@ -4,8 +4,19 @@
  * escaped and `forge lint` can check the scopes of each endpoint.
  */
 import api, { route, type APIResponse } from '@forge/api';
-import { JiraApiError, type JiraApi } from './api';
-import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawSearchPage, RawStatus, RawVersion } from './raw-types';
+import { JiraApiError, type JiraApi, type JiraProjectApi } from './api';
+import type {
+  RawChangelogPage,
+  RawCommentPage,
+  RawIssue,
+  RawMyPermissions,
+  RawRemoteLink,
+  RawSearchPage,
+  RawServerInfo,
+  RawStatus,
+  RawUser,
+  RawVersion
+} from './raw-types';
 
 async function readJson<T>(response: APIResponse, operation: string): Promise<T> {
   if (!response.ok) {
@@ -17,7 +28,7 @@ async function readJson<T>(response: APIResponse, operation: string): Promise<T>
 
 const JSON_HEADERS = { Accept: 'application/json' };
 
-export function createForgeJiraApi(): JiraApi {
+export function createForgeJiraApi(): JiraApi & JiraProjectApi {
   const jira = api.asUser();
   return {
     async getIssue(key, fields) {
@@ -64,6 +75,25 @@ export function createForgeJiraApi(): JiraApi {
         })
       });
       return readJson<RawSearchPage>(response, 'JQL search');
+    },
+    async getProjectVersions(projectKey) {
+      const response = await jira.requestJira(route`/rest/api/3/project/${projectKey}/versions`, { headers: JSON_HEADERS });
+      return readJson<RawVersion[]>(response, `versions of ${projectKey}`);
+    },
+    async getMyself() {
+      const response = await jira.requestJira(route`/rest/api/3/myself`, { headers: JSON_HEADERS });
+      return readJson<RawUser>(response, 'current user');
+    },
+    async getServerInfo() {
+      const response = await jira.requestJira(route`/rest/api/3/serverInfo`, { headers: JSON_HEADERS });
+      return readJson<RawServerInfo>(response, 'server info');
+    },
+    async getMyPermissions(projectKey, permissions) {
+      const response = await jira.requestJira(
+        route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${permissions.join(',')}`,
+        { headers: JSON_HEADERS }
+      );
+      return readJson<RawMyPermissions>(response, `permissions in ${projectKey}`);
     }
   };
 }

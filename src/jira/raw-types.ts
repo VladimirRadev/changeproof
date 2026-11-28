@@ -22,7 +22,9 @@ export interface RawStatus {
 export interface RawVersion {
   id?: string | number;
   name?: string;
+  description?: string;
   released?: boolean;
+  archived?: boolean;
   releaseDate?: string;
 }
 
@@ -122,4 +124,14 @@ export interface RawSearchPage {
   issues?: RawIssue[];
   nextPageToken?: string;
   isLast?: boolean;
+}
+
+/** `GET /rest/api/3/serverInfo`. */
+export interface RawServerInfo {
+  baseUrl?: string;
+}
+
+/** `GET /rest/api/3/mypermissions`. */
+export interface RawMyPermissions {
+  permissions?: Record<string, { havePermission?: boolean } | undefined>;
 }

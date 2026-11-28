@@ -3,7 +3,18 @@
  * implementation lives in `forge-client.ts`; tests use an in-memory one backed by
  * recorded responses.
  */
-import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawSearchPage, RawStatus, RawVersion } from './raw-types';
+import type {
+  RawChangelogPage,
+  RawCommentPage,
+  RawIssue,
+  RawMyPermissions,
+  RawRemoteLink,
+  RawSearchPage,
+  RawServerInfo,
+  RawStatus,
+  RawUser,
+  RawVersion
+} from './raw-types';
 
 export interface SearchRequest {
   jql: string;
@@ -27,6 +38,18 @@ export interface JiraApi {
   getStatuses(): Promise<RawStatus[]>;
   /** `POST /rest/api/3/search/jql` (enhanced JQL search, token paging) */
   searchJql(request: SearchRequest): Promise<RawSearchPage>;
+}
+
+/** Project-level and identity calls used by the release page, the settings page and the Rovo actions. */
+export interface JiraProjectApi {
+  /** `GET /rest/api/3/project/{key}/versions` */
+  getProjectVersions(projectKey: string): Promise<RawVersion[]>;
+  /** `GET /rest/api/3/myself` (scope `read:jira-user`) */
+  getMyself(): Promise<RawUser>;
+  /** `GET /rest/api/3/serverInfo` (no scope needed) */
+  getServerInfo(): Promise<RawServerInfo>;
+  /** `GET /rest/api/3/mypermissions?projectKey&permissions` */
+  getMyPermissions(projectKey: string, permissions: readonly string[]): Promise<RawMyPermissions>;
 }
 
 export class JiraApiError extends Error {
