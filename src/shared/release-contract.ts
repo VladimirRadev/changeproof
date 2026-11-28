@@ -52,8 +52,8 @@ export type ExportResponse = { ok: true; files: ExportView } | Failure;
 
 export type ReleaseDefs = {
   listVersions: () => VersionsResponse;
-  getRelease: (args: { versionId: string; siteUrl?: string }) => ReleaseResponse;
-  sealRelease: (args: { versionId: string; siteUrl?: string }) => SealResponse;
-  checkDrift: (args: { versionId: string; sealId?: string; siteUrl?: string }) => DriftResponse;
-  exportPack: (args: { versionId: string; sealId?: string; siteUrl?: string }) => ExportResponse;
+  getRelease: (args: { versionId: string }) => ReleaseResponse;
+  sealRelease: (args: { versionId: string }) => SealResponse;
+  checkDrift: (args: { versionId: string; sealId?: string }) => DriftResponse;
+  exportPack: (args: { versionId: string; sealId?: string }) => ExportResponse;
 };

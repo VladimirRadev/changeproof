@@ -1,7 +1,8 @@
 /**
  * "Release evidence" project page resolver logic, free of Forge imports: list versions,
  * evaluate one, seal it, check drift against a seal and export a pack. The project
- * key and the account id come from the Forge context, never from the page payload.
+ * key and the account id come from the Forge context and the site URL from Jira, never
+ * from the page payload.
  */
 import type { JiraProjectApi } from '../jira/api';
 import { fetchCurrentUser, fetchSiteUrl } from '../jira/project';
@@ -26,8 +27,6 @@ export interface ReleasePageDeps {
 export interface PageContext {
   projectKey: string | undefined;
   accountId: string | undefined;
-  /** https origin sent by the page; '' when unknown. */
-  siteUrl: string;
 }
 
 const NO_PROJECT: Failure = { ok: false, error: 'Open this page from a Jira project.' };
@@ -41,8 +40,9 @@ async function run<T>(deps: ReleasePageDeps, what: string, work: () => Promise<T
   }
 }
 
-async function siteUrlOf(deps: ReleasePageDeps, ctx: PageContext): Promise<string> {
-  return ctx.siteUrl || fetchSiteUrl(deps.jira);
+/** The site's own https origin from Jira (serverInfo), which C5 trusts. */
+async function siteUrlOf(deps: ReleasePageDeps): Promise<string> {
+  return fetchSiteUrl(deps.jira);
 }
 
 async function view(deps: ReleasePageDeps, projectKey: string, versionId: string, siteUrl: string): Promise<ReleaseView> {
@@ -71,7 +71,7 @@ export async function getRelease(deps: ReleasePageDeps, ctx: PageContext, versio
   if (!projectKey) return NO_PROJECT;
   return run(deps, `evaluating ${projectKey} version ${versionId}`, async () => ({
     ok: true,
-    view: await view(deps, projectKey, versionId, await siteUrlOf(deps, ctx))
+    view: await view(deps, projectKey, versionId, await siteUrlOf(deps))
   }));
 }
 
@@ -83,7 +83,7 @@ export async function sealRelease(deps: ReleasePageDeps, ctx: PageContext, versi
   return run(deps, `sealing ${projectKey} version ${versionId}`, async () => {
     const me = await fetchCurrentUser(deps.jira);
     if (me.accountId !== accountId) return unknownCaller;
-    const siteUrl = await siteUrlOf(deps, ctx);
+    const siteUrl = await siteUrlOf(deps);
     const { seal } = await deps.service.seal(projectKey, versionId, siteUrl, me);
     return { ok: true as const, seal, view: await view(deps, projectKey, versionId, siteUrl) };
   });
@@ -94,7 +94,7 @@ export async function checkDrift(deps: ReleasePageDeps, ctx: PageContext, versio
   if (!projectKey) return NO_PROJECT;
   return run(deps, `checking drift of ${projectKey} version ${versionId}`, async () => ({
     ok: true,
-    report: await deps.service.drift(projectKey, versionId, await siteUrlOf(deps, ctx), sealId)
+    report: await deps.service.drift(projectKey, versionId, await siteUrlOf(deps), sealId)
   }));
 }
 
@@ -105,7 +105,7 @@ export async function exportPackFiles(deps: ReleasePageDeps, ctx: PageContext, v
     const { source, baseName, sha256, markdown, csv, json } = await deps.service.exportFiles(
       projectKey,
       versionId,
-      await siteUrlOf(deps, ctx),
+      await siteUrlOf(deps),
       sealId
     );
     return { ok: true as const, files: { source, baseName, sha256, markdown, csv, json } };

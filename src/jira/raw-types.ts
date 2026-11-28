@@ -117,6 +117,7 @@ export interface RawCommentPage {
 /** One entry of `GET /rest/api/3/issue/{key}/remotelink`. */
 export interface RawRemoteLink {
   id?: string | number;
+  relationship?: string;
   object?: { url?: string; title?: string };
 }
 

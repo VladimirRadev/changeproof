@@ -11,5 +11,5 @@ export type PanelResponse =
   | { ok: false; error: string };
 
 export type PanelDefs = {
-  getChangeEvidence: (args: { siteUrl?: string }) => PanelResponse;
+  getChangeEvidence: () => PanelResponse;
 };

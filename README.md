@@ -35,7 +35,7 @@ independent, or, when no approval is independent, the earliest valid one (C2 the
 change the verdict.
 | C3 | Approved before release | The approval is no later than the end of the earliest fix version's release date (policy time zone, default UTC), or no later than the first move to Done when no release date is set. An approval before the release date but after the first move to Done gives a warning. |
 | C4 | No change after approval | No edit to summary, description or fix version after the approval; each later edit is listed with field, person and time. |
-| C5 | Risk assessment linked | A web link or description link to a Confluence page (`/wiki/`), or a linked work item of type Risk. Items labelled `standard-change` are pre-assessed (N/A). |
+| C5 | Risk assessment linked | A web link or description link to a Confluence page of the same site (`https://<your-site>.atlassian.net/wiki/...`, optionally only in one risk space), or a linked work item of type Risk. Links to any other host, and Confluence pages that only mention the work item, do not count. Items labelled `standard-change` are pre-assessed (N/A). |
 | C6 | Test evidence | A Done linked work item whose link type, relation or type starts with "test", the label `tested`, or an attachment named like a test report. |
 | C7 | Emergency change follow-up | Items labelled `emergency-change` may ship first, but a person must approve them within 3 days after the first move to Done. |
 

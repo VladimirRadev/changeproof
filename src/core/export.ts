@@ -113,7 +113,7 @@ function markdownReport({ snapshot, seal, generatedAt, siteUrl }: ExportInput, s
   lines.push(`- Implementation statuses: ${policy.implementationStatuses.join(', ') || '(none)'}; rework revokes approval: ${policy.reworkRevokesApproval ? 'yes' : 'no'}`);
   lines.push(`- Release day ends in time zone ${policy.releaseTimeZone}`);
   lines.push(`- Fields frozen after approval: ${policy.frozenFields.join(', ')}`);
-  lines.push(`- Risk assessment: URL containing "${policy.riskUrlPattern}" or linked issue type ${policy.riskIssueTypes.join(', ') || '(none)'}; standard-change label "${policy.standardChangeLabel}"`);
+  lines.push(`- Risk assessment: Confluence page of this site${policy.riskSpaceKey ? ` in space ${policy.riskSpaceKey}` : ''} or linked issue type ${policy.riskIssueTypes.join(', ') || '(none)'}; standard-change label "${policy.standardChangeLabel}"`);
   lines.push(`- Test evidence: keyword "${policy.testKeyword}", label "${policy.testedLabel}"`);
   lines.push(`- Emergency changes: label "${policy.emergencyLabel}", approval within ${policy.emergencyFollowUpDays} days after Done`);
   lines.push('');

@@ -8,7 +8,7 @@ import type { SettingsDefs } from '../shared/settings-contract';
 import { createForgeKvs } from '../storage/forge-kvs';
 import { createPolicyStore } from '../storage/policy-store';
 import { createSealStore } from '../storage/seal-store';
-import { loadChangeEvidence, safeSiteUrl } from './issue-panel';
+import { loadChangeEvidence } from './issue-panel';
 import { checkDrift, exportPackFiles, getRelease, listVersions, sealRelease, type PageContext } from './release-page';
 import { getSettings, resetSettings, saveSettings } from './settings-page';
 
@@ -31,32 +31,28 @@ function releaseDeps() {
   return { jira, log, service: createReleaseService({ jira, policies: policies.getPolicy, seals, now, clock: () => Date.now() }) };
 }
 
-function pageContext(context: unknown, siteUrl: unknown): PageContext {
-  return {
-    projectKey: extensionOf(context).project?.key,
-    accountId: (context as ForgeContext).accountId,
-    siteUrl: safeSiteUrl(siteUrl)
-  };
+function pageContext(context: unknown): PageContext {
+  return { projectKey: extensionOf(context).project?.key, accountId: (context as ForgeContext).accountId };
 }
 
 export const issuePanelHandler = makeResolver<PanelDefs>({
-  async getChangeEvidence({ payload, context }) {
+  async getChangeEvidence({ context }) {
     const extension = extensionOf(context);
     return loadChangeEvidence(
       { jira: createForgeJiraApi(), getPolicy: policies.getPolicy, now, log },
-      { issueKey: extension.issue?.key, projectKey: extension.project?.key, siteUrl: safeSiteUrl(payload?.siteUrl) }
+      { issueKey: extension.issue?.key, projectKey: extension.project?.key }
     );
   }
 });
 
 export const releasePageHandler = makeResolver<ReleaseDefs>({
-  listVersions: ({ context }) => listVersions(releaseDeps(), pageContext(context, '')),
-  getRelease: ({ payload, context }) => getRelease(releaseDeps(), pageContext(context, payload.siteUrl), String(payload.versionId)),
-  sealRelease: ({ payload, context }) => sealRelease(releaseDeps(), pageContext(context, payload.siteUrl), String(payload.versionId)),
+  listVersions: ({ context }) => listVersions(releaseDeps(), pageContext(context)),
+  getRelease: ({ payload, context }) => getRelease(releaseDeps(), pageContext(context), String(payload.versionId)),
+  sealRelease: ({ payload, context }) => sealRelease(releaseDeps(), pageContext(context), String(payload.versionId)),
   checkDrift: ({ payload, context }) =>
-    checkDrift(releaseDeps(), pageContext(context, payload.siteUrl), String(payload.versionId), payload.sealId || undefined),
+    checkDrift(releaseDeps(), pageContext(context), String(payload.versionId), payload.sealId || undefined),
   exportPack: ({ payload, context }) =>
-    exportPackFiles(releaseDeps(), pageContext(context, payload.siteUrl), String(payload.versionId), payload.sealId || undefined)
+    exportPackFiles(releaseDeps(), pageContext(context), String(payload.versionId), payload.sealId || undefined)
 });
 
 function settingsDeps() {

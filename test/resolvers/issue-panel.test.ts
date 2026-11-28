@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolvePolicy } from '../../src/core/policy';
-import { JiraApiError, type JiraApi } from '../../src/jira/api';
+import { JiraApiError, type JiraApi, type JiraProjectApi } from '../../src/jira/api';
 import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawStatus, RawVersion } from '../../src/jira/raw-types';
-import { loadChangeEvidence, safeSiteUrl } from '../../src/resolvers/issue-panel';
+import { loadChangeEvidence } from '../../src/resolvers/issue-panel';
 import { fixture, FIXTURE_SITE } from '../helpers/fixtures';
 
-const jira: JiraApi = {
+const jira: JiraApi & JiraProjectApi = {
   getIssue: async (key) => fixture<RawIssue>(`${key}.issue.json`),
   getChangelogPage: async (key, startAt) =>
     fixture<RawChangelogPage>(
@@ -15,7 +15,11 @@ const jira: JiraApi = {
   getRemoteLinks: async (key) => fixture<RawRemoteLink[]>(`${key}.remotelinks.json`),
   getVersion: async () => fixture<RawVersion>('version.json'),
   getStatuses: async () => fixture<RawStatus[]>('statuses.json'),
-  searchJql: async () => ({ issues: [] })
+  searchJql: async () => ({ issues: [] }),
+  getProjectVersions: async () => [],
+  getMyself: async () => ({ accountId: 'me' }),
+  getServerInfo: async () => ({ baseUrl: FIXTURE_SITE }),
+  getMyPermissions: async () => ({})
 };
 
 const deps = (overrides: Partial<Parameters<typeof loadChangeEvidence>[0]> = {}) => ({
@@ -26,7 +30,7 @@ const deps = (overrides: Partial<Parameters<typeof loadChangeEvidence>[0]> = {})
   ...overrides
 });
 
-const request = { issueKey: 'CPT-1', projectKey: 'CPT', siteUrl: FIXTURE_SITE };
+const request = { issueKey: 'CPT-1', projectKey: 'CPT' };
 
 describe('loadChangeEvidence', () => {
   it('evaluates the issue with the project policy at the current instant', async () => {
@@ -37,6 +41,13 @@ describe('loadChangeEvidence', () => {
     if (!response.ok) return;
     expect(response.policySource).toBe('default');
     expect(response.evaluation).toMatchObject({ issueKey: 'CPT-1', verdict: 'NOT_READY', asOf: '2026-11-29T00:00:00.000Z' });
+    expect(response.evaluation.url).toBe(`${FIXTURE_SITE}/browse/CPT-1`);
+  });
+
+  it('takes the site URL from Jira, never from the page, so a forged URL cannot make foreign pages count (finding 5)', async () => {
+    const forged = { ...request, siteUrl: 'https://evil.example' };
+    const response = await loadChangeEvidence(deps(), forged);
+    if (!response.ok) throw new Error(response.error);
     expect(response.evaluation.url).toBe(`${FIXTURE_SITE}/browse/CPT-1`);
   });
 
@@ -61,31 +72,16 @@ describe('loadChangeEvidence', () => {
     [500, 'Jira answered HTTP 500 while ChangeProof read this work item. Try Refresh in a moment.']
   ])('turns HTTP %i from Jira into a readable message', async (status, error) => {
     const log = vi.fn();
-    const failing: JiraApi = { ...jira, getIssue: async () => { throw new JiraApiError(status, 'issue CPT-1', 'detail'); } };
+    const failing: JiraApi & JiraProjectApi = { ...jira, getIssue: async () => { throw new JiraApiError(status, 'issue CPT-1', 'detail'); } };
     expect(await loadChangeEvidence(deps({ jira: failing, log }), request)).toEqual({ ok: false, error });
     expect(log).toHaveBeenCalledOnce();
   });
 
   it('reports an unexpected failure without leaking internals', async () => {
-    const failing: JiraApi = { ...jira, getStatuses: async () => { throw new TypeError('x is undefined'); } };
+    const failing: JiraApi & JiraProjectApi = { ...jira, getStatuses: async () => { throw new TypeError('x is undefined'); } };
     expect(await loadChangeEvidence(deps({ jira: failing }), request)).toEqual({
       ok: false,
       error: 'ChangeProof could not evaluate this work item. Try Refresh; if it keeps failing, check the app logs.'
     });
-  });
-});
-
-describe('safeSiteUrl', () => {
-  it('keeps only the https origin of the site', () => {
-    expect(safeSiteUrl('https://acme.atlassian.net/')).toBe('https://acme.atlassian.net');
-    expect(safeSiteUrl('https://acme.atlassian.net/jira/software')).toBe('https://acme.atlassian.net');
-  });
-
-  it('drops anything that is not an https URL', () => {
-    expect(safeSiteUrl('javascript:alert(1)')).toBe('');
-    expect(safeSiteUrl('http://acme.atlassian.net')).toBe('');
-    expect(safeSiteUrl('not a url')).toBe('');
-    expect(safeSiteUrl(undefined)).toBe('');
-    expect(safeSiteUrl(42)).toBe('');
   });
 });

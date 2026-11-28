@@ -4,7 +4,7 @@ import { JiraApiError } from '../../src/jira/api';
 import { checkDrift, exportPackFiles, getRelease, listVersions, sealRelease, type ReleasePageDeps } from '../../src/resolvers/release-page';
 import { createReleaseService } from '../../src/service/release-service';
 import { createSealStore } from '../../src/storage/seal-store';
-import { FIXTURE_ACCOUNT, FIXTURE_SITE } from '../helpers/fixtures';
+import { FIXTURE_ACCOUNT } from '../helpers/fixtures';
 import { fakeJira, type FakeJira } from '../helpers/fake-jira';
 import { memoryKv } from '../helpers/memory-kv';
 
@@ -21,7 +21,7 @@ function setup(jiraOverrides: Partial<FakeJira> = {}) {
   return { deps, jira };
 }
 
-const ctx = { projectKey: 'CPT', accountId: FIXTURE_ACCOUNT, siteUrl: FIXTURE_SITE };
+const ctx = { projectKey: 'CPT', accountId: FIXTURE_ACCOUNT };
 
 describe('release page resolver', () => {
   it('lists versions of the project in context', async () => {
@@ -45,9 +45,10 @@ describe('release page resolver', () => {
     expect(response.view.version.name).toBe('1.0');
   });
 
-  it('falls back to the site URL from Jira when the page sends none', async () => {
+  it('takes the site URL from Jira, never from the page (finding 5)', async () => {
     const { deps } = setup();
-    const response = await getRelease(deps, { ...ctx, siteUrl: '' }, '10000');
+    const forged = { ...ctx, siteUrl: 'https://evil.example' };
+    const response = await getRelease(deps, forged, '10000');
     expect(response.ok && response.view.release.changes[0]?.url).toBe('https://changeproof-test.atlassian.net/browse/CPT-1');
   });
 

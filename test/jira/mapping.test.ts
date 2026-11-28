@@ -187,7 +187,10 @@ describe('mapping edge cases', () => {
       },
       histories: [],
       comments: [],
-      remoteLinks: [{ id: 1, object: { url: 'https://example.com/pr/1' } }],
+      remoteLinks: [
+        { id: 1, object: { url: 'https://example.com/pr/1' } },
+        { id: 2, relationship: 'mentioned in', object: { url: 'https://acme.atlassian.net/wiki/x/2', title: 'Notes' } }
+      ],
       versions: new Map(),
       statusCategories: new Map()
     });
@@ -203,7 +206,10 @@ describe('mapping edge cases', () => {
       labels: [],
       descriptionLinks: ['https://acme.atlassian.net/wiki/x/1'],
       attachments: [{ id: '5', filename: 'unit-tests.xml', created: '2026-11-05T10:00:00.000+0000', author: null }],
-      remoteLinks: [{ id: '1', url: 'https://example.com/pr/1', title: 'https://example.com/pr/1' }]
+      remoteLinks: [
+        { id: '1', url: 'https://example.com/pr/1', title: 'https://example.com/pr/1' },
+        { id: '2', url: 'https://acme.atlassian.net/wiki/x/2', title: 'Notes', relationship: 'mentioned in' }
+      ]
     });
   });
 

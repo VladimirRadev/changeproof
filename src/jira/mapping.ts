@@ -113,7 +113,7 @@ export function mapIssueLink(raw: RawIssueLink): IssueLink | null {
 export function mapRemoteLink(raw: RawRemoteLink): RemoteLink | null {
   const url = raw.object?.url;
   if (!url) return null;
-  return { id: String(raw.id ?? ''), url, title: raw.object?.title || url };
+  return { id: String(raw.id ?? ''), url, title: raw.object?.title || url, ...(raw.relationship ? { relationship: raw.relationship } : {}) };
 }
 
 export function mapAttachment(raw: RawAttachment): Attachment {

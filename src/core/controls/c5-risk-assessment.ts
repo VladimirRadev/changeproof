@@ -1,15 +1,40 @@
 /**
- * C5 Risk assessment linked: a remote link or a description link to a page whose URL
- * contains the risk pattern (default `/wiki/`, i.e. Confluence), or a linked issue of a
- * risk type. A linked risk issue that is not done yet only warns. Standard changes are
- * pre-assessed, so the control does not apply to them.
+ * C5 Risk assessment linked: a remote link or a description link to a Confluence page of
+ * this Jira site (`<site>/wiki/...`, optionally only in the policy's risk space), or a
+ * linked issue of a risk type. A link to any other host never counts, and neither does a
+ * page that only mentions the work item (remote link relationship "mentioned in"). A
+ * linked risk issue that is not done yet only warns. Standard changes are pre-assessed,
+ * so the control does not apply to them.
  */
 import type { ControlCheck } from '../context';
 import { browseUrl, controlResult } from '../evidence';
 import { isDoneStatus } from '../history';
-import { hasLabel, inNames, joinOr } from '../text';
+import { cap, hasLabel, inNames, joinOr, sameName } from '../text';
 
-const pageWord = (url: string): string => (/\/wiki\//i.test(url) ? 'Confluence page' : 'page');
+const MAX_TITLE = 120;
+const SPACE_PATH = /^\/wiki\/(?:spaces|display)\/([^/]+)/i;
+
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** True when `url` is a Confluence page of the site `siteOrigin`, in `spaceKey` when one is given. */
+function isConfluencePage(url: string, siteOrigin: string, spaceKey: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.origin !== siteOrigin || !parsed.pathname.startsWith('/wiki/')) return false;
+  if (spaceKey === '') return true;
+  const space = SPACE_PATH.exec(parsed.pathname)?.[1];
+  return space !== undefined && sameName(decodeURIComponent(space), spaceKey);
+}
 
 export const checkRiskAssessment: ControlCheck = ({ record, policy }) => {
   if (hasLabel(record.labels, policy.standardChangeLabel)) {
@@ -20,20 +45,19 @@ export const checkRiskAssessment: ControlCheck = ({ record, policy }) => {
     );
   }
 
-  const pattern = policy.riskUrlPattern.trim().toLowerCase();
-  const matches = (url: string): boolean => pattern !== '' && url.toLowerCase().includes(pattern);
+  const site = originOf(record.siteUrl);
+  const spaceKey = policy.riskSpaceKey.trim();
+  const isPage = (url: string): boolean => site !== null && isConfluencePage(url, site, spaceKey);
 
-  const remote = record.remoteLinks.find((l) => matches(l.url));
+  const remote = record.remoteLinks.find((l) => !sameName(l.relationship, 'mentioned in') && isPage(l.url));
   if (remote) {
-    const label = remote.title || 'Risk page';
-    return controlResult('C5', 'PASS', `Risk assessment linked: ${pageWord(remote.url)} "${label}".`, [], [
-      { label, url: remote.url }
-    ]);
+    const label = cap(remote.title || 'Risk page', MAX_TITLE);
+    return controlResult('C5', 'PASS', `Risk assessment linked: Confluence page "${label}".`, [], [{ label, url: remote.url }]);
   }
 
-  const inDescription = record.descriptionLinks.find(matches);
+  const inDescription = record.descriptionLinks.find(isPage);
   if (inDescription) {
-    return controlResult('C5', 'PASS', `Risk assessment linked: ${pageWord(inDescription)} in the description.`, [], [
+    return controlResult('C5', 'PASS', 'Risk assessment linked: Confluence page in the description.', [], [
       { label: 'Risk page (description)', url: inDescription }
     ]);
   }
@@ -54,10 +78,9 @@ export const checkRiskAssessment: ControlCheck = ({ record, policy }) => {
     ]);
   }
 
-  return controlResult(
-    'C5',
-    'FAIL',
-    `No risk assessment: no ${pageWord(pattern)} (URL containing "${policy.riskUrlPattern}") and no linked ` +
-      `${joinOr(policy.riskIssueTypes)} issue.`
-  );
+  const noPage = site
+    ? `no Confluence page${spaceKey ? ` in space ${spaceKey}` : ''} of this site (${site}/wiki/...)`
+    : 'the site URL is unknown, so no Confluence page can be checked,';
+  const noIssue = policy.riskIssueTypes.length > 0 ? ` and no linked ${joinOr(policy.riskIssueTypes)} issue` : '';
+  return controlResult('C5', 'FAIL', `No risk assessment: ${noPage}${noIssue}.`);
 };

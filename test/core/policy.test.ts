@@ -13,7 +13,7 @@ describe('resolvePolicy', () => {
       doneStatuses: ['Done', 'Closed', 'Resolved', 'Released'],
       releaseTimeZone: 'UTC',
       frozenFields: ['summary', 'description', 'Fix Version'],
-      riskUrlPattern: '/wiki/',
+      riskSpaceKey: '',
       riskIssueTypes: ['Risk'],
       standardChangeLabel: 'standard-change',
       testKeyword: 'test',

@@ -77,6 +77,8 @@ export interface RemoteLink {
   id: string;
   url: string;
   title: string;
+  /** Jira's relationship text, e.g. `Wiki Page`, or `mentioned in` for a page that only mentions the item. */
+  relationship?: string;
 }
 
 export interface Attachment {

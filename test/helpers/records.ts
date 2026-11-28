@@ -121,8 +121,8 @@ export function issueLink(
   };
 }
 
-export function remoteLink(url: string, title = 'Linked page'): RemoteLink {
-  return { id: nextId(), url, title };
+export function remoteLink(url: string, title = 'Linked page', relationship?: string): RemoteLink {
+  return { id: nextId(), url, title, ...(relationship ? { relationship } : {}) };
 }
 
 export function attachment(filename: string, at = '2026-11-04T10:00:00.000Z'): Attachment {

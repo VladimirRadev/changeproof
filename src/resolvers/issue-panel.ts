@@ -1,15 +1,18 @@
 /**
  * Issue panel resolver logic, free of Forge imports so it can be tested with fakes:
- * read the policy, build the ChangeRecord as the viewing user, evaluate C1..C7.
+ * read the policy, build the ChangeRecord as the viewing user, evaluate C1..C7. The site
+ * URL comes from Jira (serverInfo), never from the page: C5 trusts it to tell this site's
+ * Confluence pages from any other host.
  */
 import { evaluateChange } from '../core/evaluate';
-import { JiraApiError, type JiraApi } from '../jira/api';
+import { JiraApiError, type JiraApi, type JiraProjectApi } from '../jira/api';
 import { fetchChangeRecord } from '../jira/fetch';
+import { fetchSiteUrl } from '../jira/project';
 import type { PanelResponse } from '../shared/panel-contract';
 import type { PolicyReader } from '../storage/policy-store';
 
 export interface PanelDeps {
-  jira: JiraApi;
+  jira: JiraApi & JiraProjectApi;
   getPolicy: PolicyReader;
   /** Current instant as an ISO string. */
   now: () => string;
@@ -19,18 +22,6 @@ export interface PanelDeps {
 export interface PanelRequest {
   issueKey: string | undefined;
   projectKey: string | undefined;
-  siteUrl: string;
-}
-
-/** The https origin of a site URL sent by the frontend, or '' (links then stay relative). */
-export function safeSiteUrl(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.origin : '';
-  } catch {
-    return '';
-  }
 }
 
 function describeFailure(error: unknown): string {
@@ -48,7 +39,7 @@ export async function loadChangeEvidence(deps: PanelDeps, request: PanelRequest)
   try {
     const [{ policy, source }, record] = await Promise.all([
       deps.getPolicy(projectKey),
-      fetchChangeRecord(deps.jira, issueKey, { siteUrl: request.siteUrl })
+      fetchSiteUrl(deps.jira).then((siteUrl) => fetchChangeRecord(deps.jira, issueKey, { siteUrl }))
     ]);
     const evaluation = evaluateChange(record, policy, { asOf: deps.now() });
     return { ok: true, evaluation, policySource: source };

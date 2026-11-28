@@ -75,7 +75,11 @@ const SECTIONS: { title: string; fields: FieldSpec[] }[] = [
   {
     title: 'C5 Risk assessment linked',
     fields: [
-      { field: 'riskUrlPattern', label: 'Risk page URL contains', help: 'A remote link or a link in the description whose URL contains this text, e.g. /wiki/ for Confluence.' },
+      {
+        field: 'riskSpaceKey',
+        label: 'Risk space key',
+        help: 'A web link or description link to a Confluence page of this site counts. Enter a space key (e.g. PAYRISK) to count only pages of that space; empty means any space.'
+      },
       { field: 'riskIssueTypes', label: 'Risk issue types', help: 'A linked work item of one of these types counts as the risk assessment.' },
       { field: 'standardChangeLabel', label: 'Standard change label', help: 'Pre-approved standard changes carry this label and need no risk assessment. Empty turns this off.' }
     ]

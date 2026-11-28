@@ -14,7 +14,7 @@ export function useChangeEvidence() {
   const load = useCallback(() => {
     if (!context) return;
     setLoading(true);
-    invoke('getChangeEvidence', { siteUrl: context.siteUrl })
+    invoke('getChangeEvidence')
       .then(setResponse)
       .catch(() => setResponse({ ok: false, error: 'ChangeProof could not reach its backend. Try Refresh.' }))
       .finally(() => setLoading(false));

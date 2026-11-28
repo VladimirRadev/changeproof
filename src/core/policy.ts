@@ -19,8 +19,11 @@ export interface Policy {
   releaseTimeZone: string;
   /** C4: edits to these fields (changelog field name or field id) after approval fail the control. */
   frozenFields: string[];
-  /** C5: a remote link or description link whose URL contains this counts as a risk assessment. */
-  riskUrlPattern: string;
+  /**
+   * C5: a remote link or description link to a Confluence page of this Jira site counts as
+   * a risk assessment; when this is set, only pages of this Confluence space key count.
+   */
+  riskSpaceKey: string;
   /** C5: a linked issue of one of these types counts as a risk assessment. */
   riskIssueTypes: string[];
   /** C5: items with this label are pre-approved standard changes (C5 not applicable). */
@@ -44,7 +47,7 @@ export const DEFAULT_POLICY: Readonly<Policy> = Object.freeze({
   doneStatuses: ['Done', 'Closed', 'Resolved', 'Released'],
   releaseTimeZone: 'UTC',
   frozenFields: ['summary', 'description', 'Fix Version'],
-  riskUrlPattern: '/wiki/',
+  riskSpaceKey: '',
   riskIssueTypes: ['Risk'],
   standardChangeLabel: 'standard-change',
   testKeyword: 'test',

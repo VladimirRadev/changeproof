@@ -60,10 +60,10 @@ describe('validatePolicyInput', () => {
   });
 
   it('trims single values and normalises the time zone name', () => {
-    const policy = expectPolicy({ releaseTimeZone: ' europe/sofia ', emergencyLabel: ' hotfix ', riskUrlPattern: ' /wiki/ ' });
+    const policy = expectPolicy({ releaseTimeZone: ' europe/sofia ', emergencyLabel: ' hotfix ', riskSpaceKey: ' PAYRISK ' });
     expect(policy.releaseTimeZone).toBe('Europe/Sofia');
     expect(policy.emergencyLabel).toBe('hotfix');
-    expect(policy.riskUrlPattern).toBe('/wiki/');
+    expect(policy.riskSpaceKey).toBe('PAYRISK');
   });
 
   it('rejects input that is not an object', () => {
@@ -97,15 +97,15 @@ describe('validatePolicyInput', () => {
     expect(expectErrors({ frozenFields: '' }).frozenFields).toMatch(/at least one field/);
   });
 
-  it('requires a risk URL pattern or a risk issue type', () => {
-    const errors = expectErrors({ riskUrlPattern: '', riskIssueTypes: '' });
-    expect(errors.riskUrlPattern).toMatch(/URL pattern or at least one risk issue type/);
-    expect(expectPolicy({ riskUrlPattern: '', riskIssueTypes: 'Risk' }).riskUrlPattern).toBe('');
+  it('validates the optional risk space key; Confluence pages always count, so no risk issue type is needed', () => {
+    expect(expectPolicy({ riskSpaceKey: '', riskIssueTypes: '' }).riskIssueTypes).toEqual([]);
+    expect(expectErrors({ riskSpaceKey: 'PAY RISK' }).riskSpaceKey).toBe('Enter one Confluence space key, for example PAYRISK.');
+    expect(expectPolicy({ riskSpaceKey: '~712020abc' }).riskSpaceKey).toBe('~712020abc');
   });
 
   it('rejects text fields of the wrong type or length', () => {
-    const errors = expectErrors({ riskUrlPattern: 5, standardChangeLabel: 'x'.repeat(POLICY_LIMITS.maxTextLength + 1) });
-    expect(errors.riskUrlPattern).toBe('Enter text.');
+    const errors = expectErrors({ riskSpaceKey: 5, standardChangeLabel: 'x'.repeat(POLICY_LIMITS.maxTextLength + 1) });
+    expect(errors.riskSpaceKey).toBe('Enter one Confluence space key, for example PAYRISK.');
     expect(errors.standardChangeLabel).toBe(`Use at most ${POLICY_LIMITS.maxTextLength} characters.`);
   });
 

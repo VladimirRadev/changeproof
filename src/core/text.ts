@@ -26,6 +26,11 @@ export function hasWord(text: string, keyword: string): boolean {
   return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(word)}`, 'iu').test(text);
 }
 
+/** `text` cut to at most `max` characters, ending in `…` when it was cut. */
+export function cap(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
 /** First non-empty line, trimmed. */
 export function firstLine(text: string): string {
   return (

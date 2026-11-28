@@ -352,7 +352,6 @@ const ExportModal = ({ files, onClose }: { files: ExportView; onClose: () => voi
 
 const App = () => {
   const context = useProductContext();
-  const siteUrl = context?.siteUrl;
   const timeZone = context?.timezone as string | undefined;
   const [versions, setVersions] = useState<ProjectVersion[] | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
@@ -383,11 +382,11 @@ const App = () => {
     setError(null);
     setDrift(null);
     setNotice(null);
-    invoke('getRelease', { versionId, siteUrl })
+    invoke('getRelease', { versionId })
       .then((response) => (response.ok ? setView(response.view) : setError(response.error)))
       .catch(() => setError('ChangeProof could not reach its backend. Try Refresh.'))
       .finally(() => setLoading(false));
-  }, [versionId, siteUrl]);
+  }, [versionId]);
 
   useEffect(() => {
     load();
@@ -397,7 +396,7 @@ const App = () => {
     if (!versionId) return;
     setBusy('seal');
     setDrift(null);
-    invoke('sealRelease', { versionId, siteUrl })
+    invoke('sealRelease', { versionId })
       .then((response) => {
         if (!response.ok) return setError(response.error);
         setView(response.view);
@@ -414,7 +413,7 @@ const App = () => {
     if (!versionId) return;
     setBusy('drift');
     setNotice(null);
-    invoke('checkDrift', { versionId, siteUrl, ...(sealId ? { sealId } : {}) })
+    invoke('checkDrift', { versionId, ...(sealId ? { sealId } : {}) })
       .then((response) => (response.ok ? setDrift(response.report) : setError(response.error)))
       .catch(() => setError('The drift check failed. Try again.'))
       .finally(() => setBusy(null));
@@ -423,7 +422,7 @@ const App = () => {
   const exportPack = (sealId?: string) => {
     if (!versionId) return;
     setBusy('export');
-    invoke('exportPack', { versionId, siteUrl, ...(sealId ? { sealId } : {}) })
+    invoke('exportPack', { versionId, ...(sealId ? { sealId } : {}) })
       .then((response) => (response.ok ? setFiles(response.files) : setError(response.error)))
       .catch(() => setError('The export failed. Try again.'))
       .finally(() => setBusy(null));

@@ -33,6 +33,9 @@ const LIST_FIELDS: readonly ListField[] = [
 
 const LABEL_FIELDS = ['standardChangeLabel', 'testedLabel', 'emergencyLabel'] as const;
 
+/** Empty (any space), or a Confluence space key: letters, digits, `_`; personal spaces start with `~`. */
+const SPACE_KEY = /^(?:~?[A-Za-z0-9_]{1,100})?$/;
+
 /** `"A, B\nC"` or `["A", " b "]` -> trimmed, non-empty, case-insensitively unique names; null if not text. */
 export function parseList(value: unknown): string[] | null {
   let items: unknown[];
@@ -86,11 +89,10 @@ export function validatePolicyInput(input: unknown): PolicyValidation {
     } else policy[field] = list;
   }
 
-  if (has('riskUrlPattern')) {
-    const value = raw.riskUrlPattern;
-    if (typeof value !== 'string') errors.riskUrlPattern = 'Enter text.';
-    else if (value.trim().length > POLICY_LIMITS.maxTextLength) errors.riskUrlPattern = `Use at most ${POLICY_LIMITS.maxTextLength} characters.`;
-    else policy.riskUrlPattern = value.trim();
+  if (has('riskSpaceKey')) {
+    const value = typeof raw.riskSpaceKey === 'string' ? raw.riskSpaceKey.trim() : null;
+    if (value === null || !SPACE_KEY.test(value)) errors.riskSpaceKey = 'Enter one Confluence space key, for example PAYRISK.';
+    else policy.riskSpaceKey = value;
   }
 
   for (const field of LABEL_FIELDS) {
@@ -134,9 +136,6 @@ export function validatePolicyInput(input: unknown): PolicyValidation {
   }
   if (!errors.frozenFields && policy.frozenFields.length === 0) {
     errors.frozenFields = 'List at least one field; otherwise edits after approval cannot be detected.';
-  }
-  if (!errors.riskUrlPattern && !errors.riskIssueTypes && policy.riskUrlPattern === '' && policy.riskIssueTypes.length === 0) {
-    errors.riskUrlPattern = 'Give a URL pattern or at least one risk issue type; otherwise no risk assessment can ever be found.';
   }
 
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, policy };
