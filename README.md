@@ -28,7 +28,7 @@ per project.
 | Id | Control | Default rule |
 |---|---|---|
 | C1 | Approval recorded | A person moved the item into an approval status (Approved, Ready for release, Ready to deploy) or wrote a comment whose first line starts with "Approved" or "LGTM" as a statement (not a question, not quoted text, not "not approved"), or that has the command "/approve" alone on a line. Approvals by apps are ignored; a comment edited by someone other than its author does not count and gives a warning; moving the item back to In Progress revokes an earlier approval. |
-| C2 | Independent approver (segregation of duties) | The approver was neither the assignee at approval time nor the person who moved the item to In Progress. The assignee is rebuilt from the history, so a later reassignment cannot hide a self-approval. An approver who was an earlier assignee gives a warning. |
+| C2 | Independent approver (segregation of duties) | The approver was neither the assignee at approval time nor the person who moved the item to In Progress. The assignee is rebuilt from the history, so a later reassignment cannot hide a self-approval. An approver who was an earlier assignee gives a warning. A move to In Progress made by an app (for example Automation for Jira) is no evidence of who implemented the change; with no assignee it gives a warning. |
 
 **Approval of record.** C2, C3, C4 and C7 all judge one approval: the earliest valid approval whose approver is
 independent, or, when no approval is independent, the earliest valid one (C2 then fails). Later extra approvals never

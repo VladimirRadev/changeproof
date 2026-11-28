@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkIndependentApprover } from '../../../src/core/controls/c2-independent-approver';
-import { alice, assign, auditReadyRecord, bob, carol, comment, record, transition } from '../../helpers/records';
+import { alice, assign, auditReadyRecord, automation, bob, carol, comment, record, transition } from '../../helpers/records';
 import { run } from '../../helpers/run-control';
 
 describe('C2 independent approver', () => {
@@ -101,6 +101,39 @@ describe('C2 independent approver', () => {
     expect(result.status).toBe('WARN');
     expect(result.evidence).toBe(
       'Bob Approver approved, but the change had no assignee and no move to "In Progress" before the approval, so independence cannot be shown.'
+    );
+  });
+
+  it('WARN: an app moved it to In Progress and nobody was assigned (finding 8, reviewer F7)', () => {
+    const r = auditReadyRecord({
+      assignee: null,
+      history: [
+        transition('2026-11-02T08:00:00.000Z', automation, 'To Do', 'In Progress'),
+        transition('2026-11-05T10:00:00.000Z', alice, 'In Progress', 'Approved'),
+        transition('2026-11-06T09:30:00.000Z', alice, 'Approved', 'Done')
+      ]
+    });
+    const result = run(checkIndependentApprover, r);
+    expect(result.status).toBe('WARN');
+    expect(result.evidence).toBe(
+      'Alice Author approved, but the change had no assignee and the move to "In Progress" was made by an app ' +
+        '(Automation for Jira), which does not show who implemented it, so independence cannot be shown.'
+    );
+  });
+
+  it('PASS: an app moved it to In Progress, but a different person was the assignee', () => {
+    const r = record({
+      assignee: carol,
+      history: [
+        transition('2026-11-02T08:00:00.000Z', automation, 'To Do', 'In Progress'),
+        transition('2026-11-05T10:00:00.000Z', bob, 'In Progress', 'Approved')
+      ]
+    });
+    const result = run(checkIndependentApprover, r);
+    expect(result.status).toBe('PASS');
+    expect(result.evidence).toBe(
+      'Bob Approver approved; the assignee at approval time was Carol Coder and the implementation was moved to "In Progress" ' +
+        'by an app (Automation for Jira, not counted as implementer).'
     );
   });
 
