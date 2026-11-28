@@ -145,6 +145,23 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (it
   return results;
 }
 
+/**
+ * Largest release ChangeProof evaluates in one request. Each work item costs three Jira
+ * calls; on Jira Cloud 12 items took 1 to 3 s, so 100 stays well inside the 25 s limit
+ * of a UI resolver instead of failing with a timeout.
+ */
+export const MAX_RELEASE_ISSUES = 100;
+
+export class ReleaseTooLargeError extends Error {
+  constructor(readonly limit: number) {
+    super(
+      `This version has more than ${limit} work items. ChangeProof evaluates releases of up to ${limit} work items; ` +
+        'split the release into smaller versions.'
+    );
+    this.name = 'ReleaseTooLargeError';
+  }
+}
+
 /** Builds the ChangeRecords of every work item in a project version. */
 export async function fetchReleaseRecords(
   api: JiraApi,
@@ -165,6 +182,7 @@ export async function fetchReleaseRecords(
       ...(nextPageToken ? { nextPageToken } : {})
     });
     issues.push(...(result.issues ?? []));
+    if (issues.length > MAX_RELEASE_ISSUES) throw new ReleaseTooLargeError(MAX_RELEASE_ISSUES);
     nextPageToken = result.nextPageToken;
     if (result.isLast === true || !nextPageToken) break;
   }

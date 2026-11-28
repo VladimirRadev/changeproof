@@ -1,5 +1,6 @@
 /** Turns any failure into one plain sentence for the person using the page. */
 import { JiraApiError } from '../jira/api';
+import { ReleaseTooLargeError } from '../jira/fetch';
 import { VersionNotFoundError } from '../jira/project';
 import { NoSealError, SealIntegrityError } from '../service/release-service';
 
@@ -10,7 +11,12 @@ export function describeError(error: unknown): string {
     if (error.status === 429) return 'Jira is rate-limiting requests right now. Try again in a minute.';
     return `Jira answered HTTP ${error.status}. Try again in a moment.`;
   }
-  if (error instanceof VersionNotFoundError || error instanceof NoSealError || error instanceof SealIntegrityError) {
+  if (
+    error instanceof VersionNotFoundError ||
+    error instanceof NoSealError ||
+    error instanceof SealIntegrityError ||
+    error instanceof ReleaseTooLargeError
+  ) {
     return error.message;
   }
   return 'ChangeProof could not complete this request. Try again; if it keeps failing, check the app logs.';

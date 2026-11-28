@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { JiraApiError, type JiraApi, type SearchRequest } from '../../src/jira/api';
-import { buildReleaseJql, fetchChangeRecord, fetchReleaseRecords, ISSUE_FIELDS, mapLimit } from '../../src/jira/fetch';
+import {
+  buildReleaseJql,
+  fetchChangeRecord,
+  fetchReleaseRecords,
+  ISSUE_FIELDS,
+  mapLimit,
+  MAX_RELEASE_ISSUES,
+  ReleaseTooLargeError
+} from '../../src/jira/fetch';
 import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawSearchPage, RawStatus, RawVersion } from '../../src/jira/raw-types';
 import { fixture, fixtureRecord, FIXTURE_SITE } from '../helpers/fixtures';
 
@@ -111,6 +119,22 @@ describe('fetchReleaseRecords', () => {
     expect(calls.filter((c) => c === 'statuses')).toHaveLength(1);
     expect(calls.filter((c) => c === 'version 10000')).toHaveLength(1);
     expect(calls.some((c) => c.startsWith('issue '))).toBe(false);
+  });
+
+  it('stops with a clear error instead of reading a release larger than the limit', async () => {
+    let pages = 0;
+    const { api, calls } = recordedJira({
+      async searchJql() {
+        pages += 1;
+        const issues = Array.from({ length: 50 }, (_, i) => ({ key: `BIG-${pages * 50 + i}` }));
+        return { issues, nextPageToken: `page-${pages}`, isLast: false };
+      }
+    });
+    const read = fetchReleaseRecords(api, { projectKey: 'BIG', version: { id: '1' } }, { siteUrl: FIXTURE_SITE });
+    await expect(read).rejects.toThrow(ReleaseTooLargeError);
+    await expect(read).rejects.toThrow(`more than ${MAX_RELEASE_ISSUES} work items`);
+    expect(pages).toBe(Math.ceil((MAX_RELEASE_ISSUES + 1) / 50));
+    expect(calls.some((c) => c.startsWith('changelog'))).toBe(false);
   });
 });
 

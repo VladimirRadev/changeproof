@@ -98,6 +98,15 @@ describe('release page resolver', () => {
     });
     expect(denied.deps.log).toHaveBeenCalled();
 
+    const huge = setup({
+      searchJql: async () => ({ issues: Array.from({ length: 101 }, (_, i) => ({ key: `CPT-${i + 1}` })), isLast: true })
+    });
+    expect(await getRelease(huge.deps, ctx, '10000')).toEqual({
+      ok: false,
+      error:
+        'This version has more than 100 work items. ChangeProof evaluates releases of up to 100 work items; split the release into smaller versions.'
+    });
+
     const broken = setup({
       getProjectVersions: async () => {
         throw new TypeError('boom');
