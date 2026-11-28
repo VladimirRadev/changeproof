@@ -195,9 +195,8 @@ modules:
       function: seal-evidence-pack-fn
       actionVerb: CREATE
       description: >
-        Seals the current ChangeProof evidence of a Jira release into an evidence pack stored by the app,
-        fingerprinted with SHA-256 together with who sealed it and when. Only project administrators and Jira
-        administrators can seal. Only use when the user explicitly asks to seal a release.
+        Seals the ChangeProof evidence of a Jira release into a pack fingerprinted with SHA-256 together with who
+        sealed it and when. Project or Jira administrators only. Use only when the user explicitly asks to seal.
       inputs:
         projectKey:
           title: Project key
