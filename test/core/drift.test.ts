@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { summarizeDrift } from '../../src/core/drift';
+import { evaluateRelease } from '../../src/core/evaluate';
+import { buildPackSnapshot, diffPacks, type PackSnapshot } from '../../src/core/pack';
+import { DEFAULT_POLICY, resolvePolicy, type Policy } from '../../src/core/policy';
+import type { ChangeRecord } from '../../src/core/types';
+import { alice, AS_OF, auditReadyRecord, edit } from '../helpers/records';
+
+const version = { id: '10020', name: '2.4', releaseDate: '2026-12-10' };
+
+function pack(records: ChangeRecord[], policy: Policy = DEFAULT_POLICY, releaseDate = version.releaseDate): PackSnapshot {
+  return buildPackSnapshot({
+    projectKey: 'PAY',
+    version: { ...version, releaseDate },
+    policy,
+    release: evaluateRelease(records, policy, { asOf: AS_OF })
+  });
+}
+
+describe('summarizeDrift', () => {
+  it('reports no drift for identical packs', () => {
+    const sealed = pack([auditReadyRecord({ key: 'PAY-1' })]);
+    expect(summarizeDrift(diffPacks(sealed, sealed))).toEqual({
+      identical: true,
+      added: [],
+      removed: [],
+      verdictChanges: [],
+      controlChanges: [],
+      evidenceChanges: [],
+      summaryChanges: [],
+      policyChanged: false,
+      versionChanges: []
+    });
+  });
+
+  it('names added and removed changes, changed verdicts and changed control statuses', () => {
+    const one = auditReadyRecord({ key: 'PAY-1' });
+    const sealed = pack([one, auditReadyRecord({ key: 'PAY-2' })]);
+    const editedLater = { ...one, history: [...one.history, edit('2026-11-20T09:00:00.000Z', alice, 'summary', 'Old', 'New')] };
+    const current = pack([editedLater, auditReadyRecord({ key: 'PAY-3' })]);
+
+    const drift = summarizeDrift(diffPacks(sealed, current));
+    expect(drift.identical).toBe(false);
+    expect(drift.added).toEqual(['PAY-3']);
+    expect(drift.removed).toEqual(['PAY-2']);
+    expect(drift.verdictChanges).toEqual([{ key: 'PAY-1', before: 'AUDIT_READY', after: 'NOT_READY' }]);
+    expect(drift.controlChanges).toEqual([{ key: 'PAY-1', control: 'C4', before: 'PASS', after: 'FAIL' }]);
+    expect(drift.evidenceChanges).toEqual([]);
+    expect(drift.summaryChanges).toContain('auditReady');
+  });
+
+  it('lists changes whose evidence changed without a status change', () => {
+    const sealed = pack([auditReadyRecord({ key: 'PAY-1' })]);
+    const current = pack([auditReadyRecord({ key: 'PAY-1', summary: 'Renamed change' })]);
+    const drift = summarizeDrift(diffPacks(sealed, current));
+    expect(drift.verdictChanges).toEqual([]);
+    expect(drift.controlChanges).toEqual([]);
+    expect(drift.evidenceChanges).toEqual(['PAY-1']);
+  });
+
+  it('flags a different policy and a moved release date', () => {
+    const sealed = pack([auditReadyRecord({ key: 'PAY-1' })]);
+    const current = pack([auditReadyRecord({ key: 'PAY-1' })], resolvePolicy({ testedLabel: 'qa' }), '2026-12-11');
+    const drift = summarizeDrift(diffPacks(sealed, current));
+    expect(drift.policyChanged).toBe(true);
+    expect(drift.versionChanges).toEqual([{ path: 'releaseDate', before: '2026-12-10', after: '2026-12-11' }]);
+  });
+});
