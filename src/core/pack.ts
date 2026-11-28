@@ -1,0 +1,195 @@
+/**
+ * Evidence packs: a compact, deterministic snapshot of a release evaluation that can be
+ * sealed (fingerprinted with SHA-256 over its canonical JSON) and later compared with a
+ * fresh evaluation to show drift. The snapshot holds no evaluation timestamp, so the
+ * fingerprint changes only when the evidence itself changes.
+ */
+import { canonicalJson } from './canonical-json';
+import { compareIssueKeys } from './evaluate';
+import { sha256 } from './hash';
+import type { Policy } from './policy';
+import type {
+  ChangeEvaluation,
+  ControlId,
+  ControlStatus,
+  Person,
+  ReleaseEvaluation,
+  StatusCounts,
+  Verdict
+} from './types';
+
+export const PACK_SCHEMA = 'changeproof.evidence-pack/1' as const;
+
+export interface PackPerson {
+  accountId: string;
+  displayName: string;
+}
+
+export interface PackControl {
+  id: ControlId;
+  status: ControlStatus;
+  evidence: string;
+  findings: string[];
+}
+
+export interface PackEntry {
+  key: string;
+  summary: string;
+  status: string;
+  assignee: PackPerson | null;
+  approval: { by: PackPerson | null; at: string; source: 'transition' | 'comment'; detail: string } | null;
+  verdict: Verdict;
+  controls: PackControl[];
+}
+
+export interface PackVersion {
+  id: string;
+  name: string;
+  releaseDate: string | null;
+}
+
+export interface PackSummary {
+  total: number;
+  auditReady: number;
+  auditReadyPercent: number | null;
+  sodViolations: number;
+  editsAfterApproval: number;
+  perControl: Record<ControlId, StatusCounts>;
+}
+
+export interface PackSnapshot {
+  schema: typeof PACK_SCHEMA;
+  projectKey: string;
+  version: PackVersion;
+  policy: Policy;
+  summary: PackSummary;
+  changes: PackEntry[];
+}
+
+export interface FieldDiff {
+  /** Dotted path, e.g. `controls.C4.status`. */
+  path: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface PackDiff {
+  identical: boolean;
+  added: string[];
+  removed: string[];
+  changed: { key: string; changes: FieldDiff[] }[];
+  summary: FieldDiff[];
+  policy: FieldDiff[];
+  version: FieldDiff[];
+}
+
+const packPerson = (person: Person | null): PackPerson | null =>
+  person ? { accountId: person.accountId, displayName: person.displayName } : null;
+
+function packEntry(change: ChangeEvaluation): PackEntry {
+  const { approval } = change;
+  return {
+    key: change.issueKey,
+    summary: change.summary,
+    status: change.status,
+    assignee: packPerson(change.assignee),
+    approval: approval
+      ? { by: packPerson(approval.by), at: approval.at, source: approval.source, detail: approval.detail }
+      : null,
+    verdict: change.verdict,
+    controls: change.controls.map((c) => ({ id: c.id, status: c.status, evidence: c.evidence, findings: [...c.findings] }))
+  };
+}
+
+export interface BuildPackInput {
+  projectKey: string;
+  version: PackVersion;
+  policy: Policy;
+  release: ReleaseEvaluation;
+}
+
+export function buildPackSnapshot({ projectKey, version, policy, release }: BuildPackInput): PackSnapshot {
+  return {
+    schema: PACK_SCHEMA,
+    projectKey,
+    version: { id: version.id, name: version.name, releaseDate: version.releaseDate },
+    policy: JSON.parse(JSON.stringify(policy)) as Policy,
+    summary: {
+      total: release.total,
+      auditReady: release.auditReady,
+      auditReadyPercent: release.auditReadyPercent,
+      sodViolations: release.sodViolations,
+      editsAfterApproval: release.editsAfterApproval,
+      perControl: JSON.parse(JSON.stringify(release.perControl)) as Record<ControlId, StatusCounts>
+    },
+    changes: release.changes.map(packEntry).sort((a, b) => compareIssueKeys(a.key, b.key))
+  };
+}
+
+export function fingerprintPack(snapshot: PackSnapshot): string {
+  return sha256(canonicalJson(snapshot));
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Flattens nested objects to dotted paths; arrays and scalars are leaves. */
+function flatten(value: unknown, prefix = '', out = new Map<string, unknown>()): Map<string, unknown> {
+  if (isPlainObject(value) && Object.keys(value).length > 0) {
+    for (const [key, child] of Object.entries(value)) {
+      flatten(child, prefix === '' ? key : `${prefix}.${key}`, out);
+    }
+  } else {
+    out.set(prefix, value);
+  }
+  return out;
+}
+
+function same(a: unknown, b: unknown): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return canonicalJson(a) === canonicalJson(b);
+}
+
+function diffValues(before: unknown, after: unknown): FieldDiff[] {
+  const a = flatten(before);
+  const b = flatten(after);
+  const paths = [...new Set([...a.keys(), ...b.keys()])].sort();
+  return paths
+    .filter((path) => !same(a.get(path), b.get(path)))
+    .map((path) => ({ path, before: a.get(path), after: b.get(path) }));
+}
+
+/** Controls keyed by id so that a diff names `controls.C4.status`, not an array index. */
+function comparable(entry: PackEntry): Record<string, unknown> {
+  const { controls, ...rest } = entry;
+  return {
+    ...rest,
+    controls: Object.fromEntries(controls.map(({ id, ...control }) => [id, control]))
+  };
+}
+
+/** What changed between a sealed pack and a fresh one. */
+export function diffPacks(sealed: PackSnapshot, current: PackSnapshot): PackDiff {
+  if (sealed.schema !== PACK_SCHEMA || current.schema !== PACK_SCHEMA) {
+    throw new Error(`Cannot compare evidence packs of schema ${sealed.schema} and ${current.schema}`);
+  }
+  const before = new Map(sealed.changes.map((e) => [e.key, e]));
+  const after = new Map(current.changes.map((e) => [e.key, e]));
+
+  const added = [...after.keys()].filter((k) => !before.has(k)).sort(compareIssueKeys);
+  const removed = [...before.keys()].filter((k) => !after.has(k)).sort(compareIssueKeys);
+  const changed = [...after.keys()]
+    .filter((k) => before.has(k))
+    .sort(compareIssueKeys)
+    .map((key) => ({ key, changes: diffValues(comparable(before.get(key)!), comparable(after.get(key)!)) }))
+    .filter((c) => c.changes.length > 0);
+
+  const summary = diffValues(sealed.summary, current.summary);
+  const policy = diffValues(sealed.policy, current.policy);
+  const version = diffValues(sealed.version, current.version);
+  const identical =
+    added.length + removed.length + changed.length + summary.length + policy.length + version.length === 0 &&
+    canonicalJson(sealed) === canonicalJson(current);
+  return { identical, added, removed, changed, summary, policy, version };
+}
