@@ -1,0 +1,183 @@
+/**
+ * Release-level use cases shared by the project page resolvers and the Rovo actions:
+ * evaluate a version, seal its evidence, compare a seal with the current evidence and
+ * export a pack. Free of Forge imports; Jira, the policy and the seal store are injected.
+ */
+import { summarizeDrift, type DriftSummary } from '../core/drift';
+import { evaluateRelease } from '../core/evaluate';
+import { exportPack, type ExportFiles } from '../core/export';
+import { checkProjectKey } from '../core/ids';
+import { buildPackSnapshot, diffPacks, fingerprintPack, type PackSnapshot, type PackSummary } from '../core/pack';
+import type { Policy } from '../core/policy';
+import type { ReleaseEvaluation } from '../core/types';
+import type { JiraApi, JiraProjectApi } from '../jira/api';
+import { fetchReleaseRecords } from '../jira/fetch';
+import { fetchProjectVersions, findVersion, type ProjectVersion } from '../jira/project';
+import type { PolicySource } from '../shared/panel-contract';
+import type { PolicyReader } from '../storage/policy-store';
+import type { LoadedSeal, SealMeta, SealPerson, SealStore } from '../storage/seal-store';
+
+export interface ReleaseServiceDeps {
+  jira: JiraApi & JiraProjectApi;
+  policies: PolicyReader;
+  seals: SealStore;
+  /** Current instant as an ISO string. */
+  now: () => string;
+  /** Milliseconds for measuring how long an evaluation took. */
+  clock: () => number;
+  /** Work items read from Jira in parallel. */
+  concurrency?: number;
+}
+
+export interface ReleaseEvidence {
+  projectKey: string;
+  version: ProjectVersion;
+  policy: Policy;
+  policySource: PolicySource;
+  release: ReleaseEvaluation;
+  snapshot: PackSnapshot;
+  /** Fingerprint the evidence would get if it were sealed now. */
+  sha256: string;
+  evaluatedAt: string;
+  elapsedMs: number;
+}
+
+export interface DriftReport {
+  seal: SealMeta;
+  verified: boolean;
+  problem?: string;
+  drift: DriftSummary | null;
+  currentSha256: string;
+  current: PackSummary;
+  evaluatedAt: string;
+  elapsedMs: number;
+}
+
+export type ExportResult = ExportFiles & { source: 'current' | 'sealed'; seal: SealMeta | null };
+
+export class NoSealError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NoSealError';
+  }
+}
+
+export class SealIntegrityError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SealIntegrityError';
+  }
+}
+
+/** Default number of work items read in parallel: each one makes 3 Jira calls at once. */
+export const DEFAULT_CONCURRENCY = 6;
+
+export function createReleaseService(deps: ReleaseServiceDeps) {
+  async function version(projectKey: string, ref: string): Promise<ProjectVersion> {
+    const key = checkProjectKey(projectKey);
+    return findVersion(await fetchProjectVersions(deps.jira, key), key, ref);
+  }
+
+  async function evaluateVersion(projectKey: string, target: ProjectVersion, siteUrl: string): Promise<ReleaseEvidence> {
+    const started = deps.clock();
+    const [{ policy, source }, records] = await Promise.all([
+      deps.policies(projectKey),
+      fetchReleaseRecords(
+        deps.jira,
+        { projectKey, version: { id: target.id } },
+        { siteUrl, concurrency: deps.concurrency ?? DEFAULT_CONCURRENCY }
+      )
+    ]);
+    const evaluatedAt = deps.now();
+    const release = evaluateRelease(records, policy, { asOf: evaluatedAt });
+    const snapshot = buildPackSnapshot({
+      projectKey,
+      version: { id: target.id, name: target.name, releaseDate: target.releaseDate },
+      policy,
+      release
+    });
+    return {
+      projectKey,
+      version: target,
+      policy,
+      policySource: source,
+      release,
+      snapshot,
+      sha256: fingerprintPack(snapshot),
+      evaluatedAt,
+      elapsedMs: deps.clock() - started
+    };
+  }
+
+  async function loadSeal(projectKey: string, target: ProjectVersion, sealId: string | undefined): Promise<LoadedSeal> {
+    const id = sealId ?? (await deps.seals.latest(projectKey, target.id))?.sealId;
+    if (!id) throw new NoSealError(`Version ${target.name} of ${projectKey} has no sealed evidence pack yet.`);
+    const loaded = await deps.seals.load(projectKey, target.id, id);
+    if (!loaded) throw new NoSealError(`No seal ${id} exists for version ${target.name} of ${projectKey}.`);
+    return loaded;
+  }
+
+  return {
+    versions: (projectKey: string) => fetchProjectVersions(deps.jira, projectKey),
+
+    version,
+
+    async evaluate(projectKey: string, ref: string, siteUrl: string): Promise<ReleaseEvidence> {
+      const key = checkProjectKey(projectKey);
+      return evaluateVersion(key, await version(key, ref), siteUrl);
+    },
+
+    async seal(projectKey: string, ref: string, siteUrl: string, sealedBy: SealPerson) {
+      const key = checkProjectKey(projectKey);
+      const evidence = await evaluateVersion(key, await version(key, ref), siteUrl);
+      const seal = await deps.seals.save({
+        snapshot: evidence.snapshot,
+        sealedBy,
+        sealedAt: evidence.evaluatedAt,
+        policySource: evidence.policySource
+      });
+      return { seal, evidence };
+    },
+
+    async seals(projectKey: string, ref: string): Promise<SealMeta[]> {
+      const key = checkProjectKey(projectKey);
+      return deps.seals.list(key, (await version(key, ref)).id);
+    },
+
+    async drift(projectKey: string, ref: string, siteUrl: string, sealId?: string): Promise<DriftReport> {
+      const key = checkProjectKey(projectKey);
+      const target = await version(key, ref);
+      const [loaded, evidence] = await Promise.all([loadSeal(key, target, sealId), evaluateVersion(key, target, siteUrl)]);
+      const base = {
+        seal: loaded.meta,
+        currentSha256: evidence.sha256,
+        current: evidence.snapshot.summary,
+        evaluatedAt: evidence.evaluatedAt,
+        elapsedMs: evidence.elapsedMs
+      };
+      if (!loaded.verified) return { ...base, verified: false, problem: loaded.problem, drift: null };
+      return { ...base, verified: true, drift: summarizeDrift(diffPacks(loaded.snapshot, evidence.snapshot)) };
+    },
+
+    async exportFiles(projectKey: string, ref: string, siteUrl: string, sealId?: string): Promise<ExportResult> {
+      const key = checkProjectKey(projectKey);
+      const target = await version(key, ref);
+      if (sealId === undefined) {
+        const evidence = await evaluateVersion(key, target, siteUrl);
+        return { ...exportPack({ snapshot: evidence.snapshot, seal: null, generatedAt: evidence.evaluatedAt, siteUrl }), source: 'current', seal: null };
+      }
+      const loaded = await loadSeal(key, target, sealId);
+      if (!loaded.verified) throw new SealIntegrityError(loaded.problem);
+      const { meta } = loaded;
+      const files = exportPack({
+        snapshot: loaded.snapshot,
+        seal: { sealId: meta.sealId, sha256: meta.sha256, sealedAt: meta.sealedAt, sealedBy: meta.sealedBy },
+        generatedAt: deps.now(),
+        siteUrl
+      });
+      return { ...files, source: 'sealed', seal: meta };
+    }
+  };
+}
+
+export type ReleaseService = ReturnType<typeof createReleaseService>;
