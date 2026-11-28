@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from 'vitest';
+import { resolvePolicy } from '../../src/core/policy';
+import { JiraApiError, type JiraApi } from '../../src/jira/api';
+import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawStatus, RawVersion } from '../../src/jira/raw-types';
+import { loadChangeEvidence, safeSiteUrl } from '../../src/resolvers/issue-panel';
+import { fixture, FIXTURE_SITE } from '../helpers/fixtures';
+
+const jira: JiraApi = {
+  getIssue: async (key) => fixture<RawIssue>(`${key}.issue.json`),
+  getChangelogPage: async (key, startAt) =>
+    fixture<RawChangelogPage>(
+      key === 'CPT-1' ? (startAt === 0 ? 'CPT-1.changelog.page0.json' : 'CPT-1.changelog.page1.json') : `${key}.changelog.json`
+    ),
+  getCommentPage: async (key) => fixture<RawCommentPage>(`${key}.comments.json`),
+  getRemoteLinks: async (key) => fixture<RawRemoteLink[]>(`${key}.remotelinks.json`),
+  getVersion: async () => fixture<RawVersion>('version.json'),
+  getStatuses: async () => fixture<RawStatus[]>('statuses.json'),
+  searchJql: async () => ({ issues: [] })
+};
+
+const deps = (overrides: Partial<Parameters<typeof loadChangeEvidence>[0]> = {}) => ({
+  jira,
+  getPolicy: async () => ({ policy: resolvePolicy(), source: 'default' as const }),
+  now: () => '2026-11-29T00:00:00.000Z',
+  log: vi.fn(),
+  ...overrides
+});
+
+const request = { issueKey: 'CPT-1', projectKey: 'CPT', siteUrl: FIXTURE_SITE };
+
+describe('loadChangeEvidence', () => {
+  it('evaluates the issue with the project policy at the current instant', async () => {
+    const getPolicy = vi.fn(async () => ({ policy: resolvePolicy(), source: 'default' as const }));
+    const response = await loadChangeEvidence(deps({ getPolicy }), request);
+    expect(getPolicy).toHaveBeenCalledWith('CPT');
+    expect(response.ok).toBe(true);
+    if (!response.ok) return;
+    expect(response.policySource).toBe('default');
+    expect(response.evaluation).toMatchObject({ issueKey: 'CPT-1', verdict: 'NOT_READY', asOf: '2026-11-29T00:00:00.000Z' });
+    expect(response.evaluation.url).toBe(`${FIXTURE_SITE}/browse/CPT-1`);
+  });
+
+  it('honours a stricter project policy', async () => {
+    const getPolicy = async () => ({ policy: resolvePolicy({ testedLabel: 'qa-passed' }), source: 'project' as const });
+    const response = await loadChangeEvidence(deps({ getPolicy }), request);
+    expect(response.ok && response.evaluation.controls.find((c) => c.id === 'C6')?.status).toBe('FAIL');
+    expect(response.ok && response.policySource).toBe('project');
+  });
+
+  it('explains missing context', async () => {
+    expect(await loadChangeEvidence(deps(), { ...request, issueKey: undefined })).toEqual({
+      ok: false,
+      error: 'Open this panel on a Jira work item.'
+    });
+  });
+
+  it.each([
+    [401, 'You do not have permission to read the history of this work item.'],
+    [403, 'You do not have permission to read the history of this work item.'],
+    [404, 'This work item was not found, or you cannot see it.'],
+    [500, 'Jira answered HTTP 500 while ChangeProof read this work item. Try Refresh in a moment.']
+  ])('turns HTTP %i from Jira into a readable message', async (status, error) => {
+    const log = vi.fn();
+    const failing: JiraApi = { ...jira, getIssue: async () => { throw new JiraApiError(status, 'issue CPT-1', 'detail'); } };
+    expect(await loadChangeEvidence(deps({ jira: failing, log }), request)).toEqual({ ok: false, error });
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it('reports an unexpected failure without leaking internals', async () => {
+    const failing: JiraApi = { ...jira, getStatuses: async () => { throw new TypeError('x is undefined'); } };
+    expect(await loadChangeEvidence(deps({ jira: failing }), request)).toEqual({
+      ok: false,
+      error: 'ChangeProof could not evaluate this work item. Try Refresh; if it keeps failing, check the app logs.'
+    });
+  });
+});
+
+describe('safeSiteUrl', () => {
+  it('keeps only the https origin of the site', () => {
+    expect(safeSiteUrl('https://acme.atlassian.net/')).toBe('https://acme.atlassian.net');
+    expect(safeSiteUrl('https://acme.atlassian.net/jira/software')).toBe('https://acme.atlassian.net');
+  });
+
+  it('drops anything that is not an https URL', () => {
+    expect(safeSiteUrl('javascript:alert(1)')).toBe('');
+    expect(safeSiteUrl('http://acme.atlassian.net')).toBe('');
+    expect(safeSiteUrl('not a url')).toBe('');
+    expect(safeSiteUrl(undefined)).toBe('');
+    expect(safeSiteUrl(42)).toBe('');
+  });
+});
