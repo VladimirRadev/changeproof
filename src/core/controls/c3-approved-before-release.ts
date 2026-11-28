@@ -4,18 +4,25 @@
  * is set, no later than the first move to a done status. An approval before the
  * release date but after the first move to done warns: the work was finished, and
  * possibly deployed, before anyone approved it. Emergency changes are approved after
- * the fact by design and are checked by C7 instead.
+ * the fact by design and are checked by C7 instead, when their label counts (see labels.ts).
  */
 import type { ControlCheck } from '../context';
 import { controlResult, versionUrl } from '../evidence';
 import { firstDoneTransition } from '../history';
-import { hasLabel } from '../text';
+import { labelStatus, withoutLateLabel } from '../labels';
 import { endOfDayMs, formatUtc, isCalendarDate } from '../time';
+import type { ControlResult } from '../types';
 
-export const checkApprovedBeforeRelease: ControlCheck = ({ record, policy, approvals }) => {
-  if (hasLabel(record.labels, policy.emergencyLabel)) {
+export const checkApprovedBeforeRelease: ControlCheck = (context) => {
+  const emergency = labelStatus(context, context.policy.emergencyLabel);
+  if (emergency === 'counts') {
     return controlResult('C3', 'NA', 'Emergency change: approval after release is allowed and checked by C7.');
   }
+  const result = releaseTiming(context);
+  return emergency === 'absent' ? result : withoutLateLabel('C3', emergency, 'it does not exempt this change', result);
+};
+
+function releaseTiming({ record, policy, approvals }: Parameters<ControlCheck>[0]): ControlResult {
   const approval = approvals.effective;
   if (!approval) {
     return controlResult('C3', 'NA', 'No valid approval to check (see C1).');
@@ -58,4 +65,4 @@ export const checkApprovedBeforeRelease: ControlCheck = ({ record, policy, appro
     'WARN',
     `Approved on ${when}, but there is no release date and the change is not Done yet, so release timing cannot be checked.`
   );
-};
+}

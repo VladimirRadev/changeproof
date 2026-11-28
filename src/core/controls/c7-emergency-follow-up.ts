@@ -2,17 +2,24 @@
  * C7 Emergency change follow-up: a change labelled as an emergency may ship first, but
  * a person independent of the change (C2) must approve it no later than N days
  * (default 3) after its first move to done. Only the approval of record counts, and only
- * when it is independent. While the window is still open the control warns.
+ * when it is independent. While the window is still open the control warns. An
+ * emergency label added after the approval does not count (see labels.ts): the change is
+ * then checked as a normal change by C3, and C7 warns.
  */
 import type { ControlCheck } from '../context';
 import { approvalLinks, controlResult, personName } from '../evidence';
 import { firstDoneTransition } from '../history';
-import { hasLabel } from '../text';
+import { labelStatus, lateLabelSentence } from '../labels';
 import { DAY_MS, formatDuration, formatUtc, pluralDays } from '../time';
 
-export const checkEmergencyFollowUp: ControlCheck = ({ record, policy, approvals, asOfMs }) => {
-  if (!hasLabel(record.labels, policy.emergencyLabel)) {
+export const checkEmergencyFollowUp: ControlCheck = (context) => {
+  const { record, policy, approvals, asOfMs } = context;
+  const emergency = labelStatus(context, policy.emergencyLabel);
+  if (emergency === 'absent') {
     return controlResult('C7', 'NA', `Not an emergency change (no label "${policy.emergencyLabel}").`);
+  }
+  if (emergency !== 'counts') {
+    return controlResult('C7', 'WARN', lateLabelSentence(emergency, 'this change is checked as a normal change (C3)'));
   }
   const limit = pluralDays(policy.emergencyFollowUpDays);
   const approval = approvals.effective;

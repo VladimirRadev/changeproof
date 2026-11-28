@@ -105,6 +105,26 @@ export function assigneeBefore(record: ChangeRecord, atMs: number): AccountRef |
   return current;
 }
 
+const labelTokens = (text: string | null): string[] => (text ?? '').split(/\s+/).filter((t) => t !== '');
+
+/**
+ * When `label` was last added according to the changelog (Jira writes the label list as
+ * space-separated text), or null when the changelog never shows it being added, which
+ * means it was set when the work item was created.
+ */
+export function labelAddedAt(record: ChangeRecord, label: string): { atMs: number; author: Person | null } | null {
+  let added: { atMs: number; author: Person | null } | null = null;
+  for (const { event, atMs } of sortedHistory(record)) {
+    for (const change of event.changes) {
+      if (!sameName(change.fieldId ?? change.field, 'labels')) continue;
+      if (inNames(label, labelTokens(change.toText)) && !inNames(label, labelTokens(change.fromText))) {
+        added = { atMs, author: event.author };
+      }
+    }
+  }
+  return added;
+}
+
 /** Every distinct account that was assignee at some point before `atMs`, in order of first appearance. */
 export function assigneesBefore(record: ChangeRecord, atMs: number): AccountRef[] {
   const changes = assigneeChanges(record);

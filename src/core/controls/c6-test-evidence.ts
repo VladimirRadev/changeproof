@@ -1,14 +1,21 @@
 /**
  * C6 Test evidence: a done issue linked as a test (link type, relation or issue type
- * contains the test keyword at a word start), the `tested` label, or an attachment
- * named like a test report. A linked test that is not done yet only warns.
+ * contains the test keyword at a word start), the `tested` label when it counts (set at
+ * creation or before the approval, see labels.ts), or an attachment named like a test
+ * report. A linked test that is not done yet only warns, and so does a tested label added
+ * after the approval when nothing else shows a test.
  */
 import type { ControlCheck } from '../context';
 import { browseUrl, controlResult } from '../evidence';
 import { isDoneStatus } from '../history';
-import { hasLabel, hasWord } from '../text';
+import { labelStatus, withoutLateLabel } from '../labels';
+import { cap, hasWord } from '../text';
+import type { ControlResult } from '../types';
 
-export const checkTestEvidence: ControlCheck = ({ record, policy }) => {
+const MAX_FILENAME = 100;
+
+export const checkTestEvidence: ControlCheck = (context) => {
+  const { record, policy } = context;
   const keyword = policy.testKeyword;
   const testLinks = record.issueLinks.filter(
     (l) => hasWord(l.type, keyword) || hasWord(l.relation, keyword) || hasWord(l.issue.issueType, keyword)
@@ -22,13 +29,19 @@ export const checkTestEvidence: ControlCheck = ({ record, policy }) => {
     ]);
   }
 
-  if (hasLabel(record.labels, policy.testedLabel)) {
+  const tested = labelStatus(context, policy.testedLabel);
+  if (tested === 'counts') {
     return controlResult('C6', 'PASS', `Test evidence: label "${policy.testedLabel}".`);
   }
 
-  const report = record.attachments.find((a) => hasWord(a.filename, keyword));
+  const result = otherEvidence(context, testLinks);
+  return tested === 'absent' ? result : withoutLateLabel('C6', tested, 'it is no test evidence', result);
+};
+
+function otherEvidence({ record, policy }: Parameters<ControlCheck>[0], testLinks: typeof record.issueLinks): ControlResult {
+  const report = record.attachments.find((a) => hasWord(a.filename, policy.testKeyword));
   if (report) {
-    return controlResult('C6', 'PASS', `Test evidence: attachment "${report.filename}".`);
+    return controlResult('C6', 'PASS', `Test evidence: attachment "${cap(report.filename, MAX_FILENAME)}".`);
   }
 
   const pending = testLinks[0];
@@ -44,4 +57,4 @@ export const checkTestEvidence: ControlCheck = ({ record, policy }) => {
     'FAIL',
     `No test evidence: no done issue linked as a test, no label "${policy.testedLabel}" and no attachment named like a test.`
   );
-};
+}

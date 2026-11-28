@@ -4,12 +4,14 @@
  * linked issue of a risk type. A link to any other host never counts, and neither does a
  * page that only mentions the work item (remote link relationship "mentioned in"). A
  * linked risk issue that is not done yet only warns. Standard changes are pre-assessed,
- * so the control does not apply to them.
+ * so the control does not apply to them, when their label counts (see labels.ts).
  */
 import type { ControlCheck } from '../context';
 import { browseUrl, controlResult } from '../evidence';
 import { isDoneStatus } from '../history';
-import { cap, hasLabel, inNames, joinOr, sameName } from '../text';
+import { labelStatus, withoutLateLabel } from '../labels';
+import { cap, inNames, joinOr, sameName } from '../text';
+import type { ControlResult } from '../types';
 
 const MAX_TITLE = 120;
 const SPACE_PATH = /^\/wiki\/(?:spaces|display)\/([^/]+)/i;
@@ -36,15 +38,21 @@ function isConfluencePage(url: string, siteOrigin: string, spaceKey: string): bo
   return space !== undefined && sameName(decodeURIComponent(space), spaceKey);
 }
 
-export const checkRiskAssessment: ControlCheck = ({ record, policy }) => {
-  if (hasLabel(record.labels, policy.standardChangeLabel)) {
+export const checkRiskAssessment: ControlCheck = (context) => {
+  const { policy } = context;
+  const standard = labelStatus(context, policy.standardChangeLabel);
+  if (standard === 'counts') {
     return controlResult(
       'C5',
       'NA',
       `Standard change (label "${policy.standardChangeLabel}"): pre-assessed, no risk assessment needed.`
     );
   }
+  const result = riskEvidence(context);
+  return standard === 'absent' ? result : withoutLateLabel('C5', standard, 'it does not waive the risk assessment', result);
+};
 
+function riskEvidence({ record, policy }: Parameters<ControlCheck>[0]): ControlResult {
   const site = originOf(record.siteUrl);
   const spaceKey = policy.riskSpaceKey.trim();
   const isPage = (url: string): boolean => site !== null && isConfluencePage(url, site, spaceKey);
@@ -83,4 +91,4 @@ export const checkRiskAssessment: ControlCheck = ({ record, policy }) => {
     : 'the site URL is unknown, so no Confluence page can be checked,';
   const noIssue = policy.riskIssueTypes.length > 0 ? ` and no linked ${joinOr(policy.riskIssueTypes)} issue` : '';
   return controlResult('C5', 'FAIL', `No risk assessment: ${noPage}${noIssue}.`);
-};
+}
