@@ -3,7 +3,7 @@
  * release page: status lozenges, one row per control, and local time formatting.
  */
 import React from 'react';
-import { Inline, Link, List, ListItem, Lozenge, Stack, Strong, Text } from '@forge/react';
+import { Inline, Link, List, ListItem, Lozenge, Stack, Text } from '@forge/react';
 import type { ChangeEvaluation, ControlResult, ControlStatus } from '../../core/types';
 
 export type LozengeAppearance = 'success' | 'removed' | 'moved' | 'default';
@@ -41,10 +41,8 @@ export const ControlRow = ({ control }: { control: ControlResult }) => (
   <Stack space="space.050">
     <Inline space="space.100" alignBlock="center">
       <StatusLozenge status={control.status} />
-      <Text>
-        <Strong>
-          {control.id} {control.title}
-        </Strong>
+      <Text weight="bold">
+        {control.id} {control.title}
       </Text>
     </Inline>
     <Stack space="space.050">

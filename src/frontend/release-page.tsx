@@ -9,9 +9,7 @@ import ForgeReconciler, {
   Button,
   ButtonGroup,
   Code,
-  CodeBlock,
   DynamicTable,
-  FileCard,
   Heading,
   Inline,
   Link,
@@ -28,12 +26,12 @@ import ForgeReconciler, {
   Select,
   Spinner,
   Stack,
-  Strong,
   Tab,
   TabList,
   TabPanel,
   Tabs,
   Text,
+  TextArea,
   useProductContext,
   xcss
 } from '@forge/react';
@@ -169,22 +167,28 @@ const Gaps = ({ changes }: { changes: readonly ChangeEvaluation[] }) => {
             <Link href={change.url} openNewTab>
               {change.issueKey}
             </Link>
-            <Text>
-              <Strong>{truncate(change.summary, 90)}</Strong>
-            </Text>
+            <Text weight="bold">{truncate(change.summary, 90)}</Text>
           </Inline>
           <List type="unordered">
             {change.controls
               .filter((c) => c.status === 'FAIL' || c.status === 'WARN')
               .map((control) => (
                 <ListItem key={control.id}>
-                  <Inline space="space.100" alignBlock="start">
-                    <StatusLozenge status={control.status} />
-                    <Text size="small">
-                      {control.id} {control.title}: {control.evidence}
-                      {control.findings.length > 0 ? ` ${control.findings.join(' ')}` : ''}
-                    </Text>
-                  </Inline>
+                  <Stack space="space.050">
+                    {/* The lozenge sits on the short title line so long evidence text can never squeeze it. */}
+                    <Inline space="space.100" alignBlock="center">
+                      <StatusLozenge status={control.status} />
+                      <Text size="small" weight="medium">
+                        {control.id} {control.title}
+                      </Text>
+                    </Inline>
+                    <Text size="small">{control.evidence}</Text>
+                    {control.findings.map((finding) => (
+                      <Text key={finding} size="small" color="color.text.subtle">
+                        {finding}
+                      </Text>
+                    ))}
+                  </Stack>
                 </ListItem>
               ))}
           </List>
@@ -296,7 +300,14 @@ const SealsTable = ({
   />
 );
 
-const blob = (text: string, type: string) => new Blob([text], { type });
+/**
+ * The export as copyable text. UI Kit cannot write to the clipboard, and the Preview
+ * FileCard download did not start a browser download on Jira Cloud in our tests
+ * (28 Nov 2026), so each format sits in a read-only text area: click, Ctrl+A, Ctrl+C.
+ */
+const ExportText = ({ id, text }: { id: string; text: string }) => (
+  <TextArea id={id} value={text} isReadOnly isMonospaced minimumRows={16} maxHeight="420px" resize="vertical" spellCheck={false} />
+);
 
 const ExportModal = ({ files, onClose }: { files: ExportView; onClose: () => void }) => {
   const title = files.source === 'sealed' ? 'Export sealed evidence pack' : 'Export current evidence (not sealed)';
@@ -308,43 +319,24 @@ const ExportModal = ({ files, onClose }: { files: ExportView; onClose: () => voi
       <ModalBody>
         <Stack space="space.200">
           <Text>
-            Download the files or copy the text below. Running <Code>sha256sum {files.baseName}.json</Code> on the JSON file prints{' '}
-            <Code>{files.sha256}</Code>, the fingerprint of this pack.
+            Copy a format into your working papers: click in the box, press Ctrl+A (Cmd+A), then Ctrl+C (Cmd+C). Save the JSON
+            as <Code>{files.baseName}.json</Code>; running <Code>sha256sum</Code> on it prints <Code>{files.sha256}</Code>, the
+            fingerprint of this pack.
           </Text>
-          <Inline space="space.200" shouldWrap>
-            <FileCard
-              fileName={`${files.baseName}.md`}
-              fileType="text/markdown"
-              fileSize={files.markdown.length}
-              onDownload={() => blob(files.markdown, 'text/markdown;charset=utf-8')}
-            />
-            <FileCard
-              fileName={`${files.baseName}.csv`}
-              fileType="text/csv"
-              fileSize={files.csv.length}
-              onDownload={() => blob(files.csv, 'text/csv;charset=utf-8')}
-            />
-            <FileCard
-              fileName={`${files.baseName}.json`}
-              fileType="application/json"
-              fileSize={files.json.length}
-              onDownload={() => blob(files.json, 'application/json')}
-            />
-          </Inline>
           <Tabs id="export-format">
             <TabList>
-              <Tab>Markdown</Tab>
-              <Tab>CSV</Tab>
-              <Tab>JSON</Tab>
+              <Tab>Markdown report</Tab>
+              <Tab>CSV table</Tab>
+              <Tab>JSON (fingerprinted)</Tab>
             </TabList>
             <TabPanel>
-              <CodeBlock language="markdown" text={files.markdown} shouldWrapLongLines />
+              <ExportText id="export-markdown" text={files.markdown} />
             </TabPanel>
             <TabPanel>
-              <CodeBlock language="text" text={files.csv} shouldWrapLongLines />
+              <ExportText id="export-csv" text={files.csv} />
             </TabPanel>
             <TabPanel>
-              <CodeBlock language="json" text={files.json} shouldWrapLongLines />
+              <ExportText id="export-json" text={files.json} />
             </TabPanel>
           </Tabs>
         </Stack>
