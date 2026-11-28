@@ -1,2 +1,3 @@
 /** Forge function entry points (manifest `handler: index.<name>`). */
-export { issuePanelHandler } from './resolvers';
+export { issuePanelHandler, releasePageHandler, settingsPageHandler } from './resolvers';
+export { getChangeEvidenceAction, getReleaseEvidenceAction, listControlGapsAction, sealEvidencePackAction } from './actions';
