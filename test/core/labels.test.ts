@@ -49,16 +49,12 @@ describe('labels added after the approval of record (finding 6)', () => {
     const e = evaluate(late);
     expect(e.verdict).toBe('NOT_READY');
     expect(control(e, 'C3')).toMatchObject({
-      status: 'WARN',
-      evidence: 'Label "emergency-change" added after approval on 2026-11-25 10:00 UTC by Alice Author, so it does not exempt this change.'
+      status: 'FAIL',
+      evidence: 'Approved on 2026-11-08 10:00 UTC, after release 2.4 (2026-11-07, end of day UTC).'
     });
-    expect(control(e, 'C3').findings[0]).toBe(
-      'Without the label: Approved on 2026-11-08 10:00 UTC, after release 2.4 (2026-11-07, end of day UTC).'
-    );
     expect(control(e, 'C7')).toMatchObject({
       status: 'WARN',
-      evidence:
-        'Label "emergency-change" added after approval on 2026-11-25 10:00 UTC by Alice Author, so this change is checked as a normal change (C3).'
+      evidence: 'Label "emergency-change" added after Done on 2026-11-25 10:00 UTC by Alice Author, so this change is checked as a normal change (C3).'
     });
   });
 
@@ -91,5 +87,31 @@ describe('labels added after the approval of record (finding 6)', () => {
     });
     const assessed = { ...r, remoteLinks: auditReadyRecord().remoteLinks };
     expect(control(evaluate(assessed), 'C5').status).toBe('PASS');
+  });
+});
+
+describe('emergency label against the first move to Done (re-review of finding 6)', () => {
+  it('a label added after Done never makes the change audit-ready (reviewer reproduction)', () => {
+    const r = auditReadyRecord({
+      labels: ['emergency-change'],
+      fixVersions: [{ id: 'v-2.4', name: '2.4', released: true, releaseDate: '2026-11-20' }],
+      history: [
+        transition('2026-11-18T08:00:00.000Z', alice, 'To Do', 'In Progress'),
+        transition('2026-11-22T09:00:00.000Z', alice, 'In Progress', 'Done'),
+        labelEdit('2026-11-23T09:00:00.000Z', alice, '', 'emergency-change'),
+        transition('2026-11-23T10:00:00.000Z', bob, 'Done', 'Approved')
+      ]
+    });
+    const e = evaluate(r);
+    expect(e.verdict).toBe('NOT_READY');
+    expect(control(e, 'C3')).toMatchObject({
+      status: 'FAIL',
+      evidence: 'Approved on 2026-11-23 10:00 UTC, after release 2.4 (2026-11-20, end of day UTC).'
+    });
+    expect(control(e, 'C7')).toMatchObject({
+      status: 'WARN',
+      evidence:
+        'Label "emergency-change" added after Done on 2026-11-23 09:00 UTC by Alice Author, so this change is checked as a normal change (C3).'
+    });
   });
 });

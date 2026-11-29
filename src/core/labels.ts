@@ -1,12 +1,13 @@
 /**
- * Exemption and evidence labels (emergency change, standard change, tested) count only
- * when they were set at creation or added no later than the approval of record. A label
- * added afterwards is no evidence: the controls then judge the change without it, and a
- * control that would not pass without it warns and names who added the label and when.
+ * Exemption and evidence labels count only when the history shows them in place early
+ * enough: `standard-change` and `tested` no later than the approval of record, and
+ * `emergency-change` before the first move to Done (an emergency is declared before the
+ * change ships, not afterwards). A label added later is no evidence: the controls judge
+ * the change without it, and the affected control names who added the label and when.
  */
 import type { ControlContext } from './context';
 import { controlResult, personName } from './evidence';
-import { labelAddedAt } from './history';
+import { firstDoneTransition, labelAddedAt } from './history';
 import { hasLabel } from './text';
 import { formatUtc } from './time';
 import type { ControlId, ControlResult, Person } from './types';
@@ -26,9 +27,19 @@ export function labelStatus({ record, approvals }: ControlContext, label: string
   return { label, atMs: added.atMs, author: added.author };
 }
 
+/** The emergency label: it counts only when it was on the work item before its first move to Done. */
+export function emergencyLabelStatus({ record, policy }: ControlContext): 'absent' | 'counts' | LateLabel {
+  const label = policy.emergencyLabel;
+  if (!hasLabel(record.labels, label)) return 'absent';
+  const added = labelAddedAt(record, label);
+  const done = firstDoneTransition(record, policy);
+  if (!added || !done || added.atMs < done.atMs) return 'counts';
+  return { label, atMs: added.atMs, author: added.author };
+}
+
 /** `Label "tested" added after approval on <date> by <who>, so <consequence>.` */
-export function lateLabelSentence(late: LateLabel, consequence: string): string {
-  return `Label "${late.label}" added after approval on ${formatUtc(late.atMs)} by ${personName(late.author)}, so ${consequence}.`;
+export function lateLabelSentence(late: LateLabel, consequence: string, after = 'approval'): string {
+  return `Label "${late.label}" added after ${after} on ${formatUtc(late.atMs)} by ${personName(late.author)}, so ${consequence}.`;
 }
 
 /** The control judged without the late label: a pass stays a pass, anything else warns about the label. */

@@ -9,17 +9,16 @@
 import type { ControlCheck } from '../context';
 import { controlResult, versionUrl } from '../evidence';
 import { firstDoneTransition } from '../history';
-import { labelStatus, withoutLateLabel } from '../labels';
+import { emergencyLabelStatus } from '../labels';
 import { endOfDayMs, formatUtc, isCalendarDate } from '../time';
 import type { ControlResult } from '../types';
 
 export const checkApprovedBeforeRelease: ControlCheck = (context) => {
-  const emergency = labelStatus(context, context.policy.emergencyLabel);
-  if (emergency === 'counts') {
+  // An emergency label added after Done does not exempt the change: C3 then judges it normally.
+  if (emergencyLabelStatus(context) === 'counts') {
     return controlResult('C3', 'NA', 'Emergency change: approval after release is allowed and checked by C7.');
   }
-  const result = releaseTiming(context);
-  return emergency === 'absent' ? result : withoutLateLabel('C3', emergency, 'it does not exempt this change', result);
+  return releaseTiming(context);
 };
 
 function releaseTiming({ record, policy, approvals }: Parameters<ControlCheck>[0]): ControlResult {
