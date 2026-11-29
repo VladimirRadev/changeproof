@@ -96,13 +96,26 @@ function releaseInputs(payload: ActionPayload): { projectKey: string; version: s
   return { projectKey: projectKey.toUpperCase(), version };
 }
 
+/**
+ * Evidence and findings without any text typed by Jira users (the core's redacted version);
+ * the quoted text itself goes to untrustedText.quoted, each piece capped at 200 characters.
+ */
+function evidenceOf(control: ControlResult) {
+  const safe = control.redacted ?? control;
+  return { evidence: safe.evidence, findings: [...safe.findings] };
+}
+
+/** The user text a control's evidence quotes, as untrusted data. */
+const quotedOf = (control: ControlResult) =>
+  control.userText?.length ? { quoted: control.userText.map((t) => cap(t, MAX_COMMENT)) } : {};
+
 function gapOf(control: ControlResult) {
   return {
     control: control.id,
     title: control.title,
     status: control.status,
-    evidence: control.evidence,
-    findings: control.findings,
+    ...evidenceOf(control),
+    ...(control.userText?.length ? { untrustedText: quotedOf(control) } : {}),
     links: control.links.map((l) => l.url)
   };
 }
@@ -193,13 +206,12 @@ export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) 
         .filter((c) => (c.status === 'FAIL' || c.status === 'WARN') && (control === null || c.id === control))
         .map((c) => ({
           issue: change.issueKey,
-          untrustedText: untrustedSummary(change.summary),
           url: change.url,
           control: c.id,
           title: c.title,
           status: c.status,
-          evidence: c.evidence,
-          findings: c.findings
+          ...evidenceOf(c),
+          untrustedText: { ...untrustedSummary(change.summary), ...quotedOf(c) }
         }))
     );
     return {

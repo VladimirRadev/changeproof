@@ -147,6 +147,14 @@ export interface ControlResult {
   /** Itemised facts behind the verdict, e.g. each edit after approval. */
   findings: string[];
   links: EvidenceLink[];
+  /**
+   * The same evidence and findings without any text typed by Jira users (comment excerpts,
+   * edited values, link titles, file names); present only when the evidence quotes such text.
+   * The Rovo actions send this version, so the model never reads user text as app evidence.
+   */
+  redacted?: { evidence: string; findings: string[] };
+  /** The user-typed text quoted in `evidence` / `findings`, for the actions' untrustedText fields. */
+  userText?: string[];
 }
 
 /** An approval found in the history: a transition into an approval status, or an approval comment. */

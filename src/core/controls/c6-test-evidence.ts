@@ -6,7 +6,7 @@
  * after the approval when nothing else shows a test.
  */
 import type { ControlCheck } from '../context';
-import { browseUrl, controlResult } from '../evidence';
+import { browseUrl, controlResult, withRedaction } from '../evidence';
 import { isDoneStatus } from '../history';
 import { labelStatus, withoutLateLabel } from '../labels';
 import { cap, hasWord } from '../text';
@@ -41,7 +41,9 @@ export const checkTestEvidence: ControlCheck = (context) => {
 function otherEvidence({ record, policy }: Parameters<ControlCheck>[0], testLinks: typeof record.issueLinks): ControlResult {
   const report = record.attachments.find((a) => hasWord(a.filename, policy.testKeyword));
   if (report) {
-    return controlResult('C6', 'PASS', `Test evidence: attachment "${cap(report.filename, MAX_FILENAME)}".`);
+    const name = cap(report.filename, MAX_FILENAME);
+    const result = controlResult('C6', 'PASS', `Test evidence: attachment "${name}".`);
+    return withRedaction(result, { evidence: 'Test evidence: an attachment named like a test report (file name in untrustedText).', findings: [] }, [name]);
   }
 
   const pending = testLinks[0];

@@ -7,7 +7,7 @@
  * so the control does not apply to them, when their label counts (see labels.ts).
  */
 import type { ControlCheck } from '../context';
-import { browseUrl, controlResult } from '../evidence';
+import { browseUrl, controlResult, withRedaction } from '../evidence';
 import { isDoneStatus } from '../history';
 import { labelStatus, withoutLateLabel } from '../labels';
 import { cap, inNames, joinOr, sameName } from '../text';
@@ -60,7 +60,8 @@ function riskEvidence({ record, policy }: Parameters<ControlCheck>[0]): ControlR
   const remote = record.remoteLinks.find((l) => !sameName(l.relationship, 'mentioned in') && isPage(l.url));
   if (remote) {
     const label = cap(remote.title || 'Risk page', MAX_TITLE);
-    return controlResult('C5', 'PASS', `Risk assessment linked: Confluence page "${label}".`, [], [{ label, url: remote.url }]);
+    const result = controlResult('C5', 'PASS', `Risk assessment linked: Confluence page "${label}".`, [], [{ label, url: remote.url }]);
+    return withRedaction(result, { evidence: 'Risk assessment linked: a Confluence page of this site (title in untrustedText).', findings: [] }, [label]);
   }
 
   const inDescription = record.descriptionLinks.find(isPage);

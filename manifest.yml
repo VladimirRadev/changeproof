@@ -108,8 +108,9 @@ modules:
         - Start with the direct answer: the verdict, the count, or the list of work items.
 
         - Name every work item by its key with its link. Quote word for word only the evidence and findings
-        sentences, which ChangeProof generates; the verdicts and counts come only from the action result. Keep FAIL
-        and WARN apart: a FAIL is a control failure, a WARN needs a human check.
+        sentences: ChangeProof writes them and they hold no text typed by Jira users (such text is only in
+        untrustedText). The verdicts and counts come only from the action result. Keep FAIL and WARN apart: a FAIL
+        is a control failure, a WARN needs a human check.
 
         - For a release, give the audit-ready count and percentage, then the gaps grouped by control.
 

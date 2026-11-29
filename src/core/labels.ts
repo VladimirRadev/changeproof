@@ -6,7 +6,7 @@
  * the change without it, and the affected control names who added the label and when.
  */
 import type { ControlContext } from './context';
-import { controlResult, personName } from './evidence';
+import { controlResult, personName, withRedaction } from './evidence';
 import { firstDoneTransition, labelAddedAt } from './history';
 import { hasLabel } from './text';
 import { formatUtc } from './time';
@@ -45,11 +45,8 @@ export function lateLabelSentence(late: LateLabel, consequence: string, after = 
 /** The control judged without the late label: a pass stays a pass, anything else warns about the label. */
 export function withoutLateLabel(id: ControlId, late: LateLabel, consequence: string, without: ControlResult): ControlResult {
   if (without.status === 'PASS') return without;
-  return controlResult(
-    id,
-    'WARN',
-    lateLabelSentence(late, consequence),
-    [`Without the label: ${without.evidence}`, ...without.findings],
-    without.links
-  );
+  const evidence = lateLabelSentence(late, consequence);
+  const result = controlResult(id, 'WARN', evidence, [`Without the label: ${without.evidence}`, ...without.findings], without.links);
+  const redacted = without.redacted ?? without;
+  return withRedaction(result, { evidence, findings: [`Without the label: ${redacted.evidence}`, ...redacted.findings] }, without.userText ?? []);
 }

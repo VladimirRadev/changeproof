@@ -26,10 +26,25 @@ export function personName(person: { displayName: string } | null | undefined): 
   return person?.displayName ?? 'an unknown user';
 }
 
-/** `Bob Approver on 2026-11-05 10:00 UTC (moved to "Approved")`. */
-export function describeApproval(approval: Approval): string {
-  const how = approval.source === 'transition' ? `moved to "${approval.detail}"` : `comment "${approval.detail}"`;
+/**
+ * `Bob Approver on 2026-11-05 10:00 UTC (moved to "Approved")`. With `redact`, a comment is
+ * named without its text: `… (approval comment)`.
+ */
+export function describeApproval(approval: Approval, redact = false): string {
+  const how =
+    approval.source === 'transition' ? `moved to "${approval.detail}"` : redact ? 'approval comment' : `comment "${approval.detail}"`;
   return `${personName(approval.by)} on ${formatUtc(approval.atMs)} (${how})`;
+}
+
+/** Adds the version without user text to a result, when it differs from what people see. */
+export function withRedaction(
+  result: ControlResult,
+  redacted: { evidence: string; findings: string[] },
+  userText: readonly string[]
+): ControlResult {
+  const same = redacted.evidence === result.evidence && redacted.findings.join('\n') === result.findings.join('\n');
+  if (same || userText.length === 0) return result;
+  return { ...result, redacted: { evidence: redacted.evidence, findings: [...redacted.findings] }, userText: [...new Set(userText)] };
 }
 
 export function sameAccount(a: Pick<Person, 'accountId'> | null | undefined, b: Pick<Person, 'accountId'> | null | undefined): boolean {
