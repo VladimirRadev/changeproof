@@ -11,7 +11,7 @@ import { buildPackSnapshot, diffPacks, filterPack, fingerprintPack, type PackSna
 import type { Policy } from '../core/policy';
 import type { ReleaseEvaluation } from '../core/types';
 import type { JiraApi, JiraProjectApi } from '../jira/api';
-import { countReleaseIssuesAsApp, fetchReleaseRecords, visibleIssueKeys } from '../jira/fetch';
+import { countReleaseIssuesAsApp, fetchReleaseRecords, releaseKeysAsViewer } from '../jira/fetch';
 import { fetchProjectVersions, findVersion, type ProjectVersion } from '../jira/project';
 import type { PolicySource } from '../shared/panel-contract';
 import type { PolicyReader } from '../storage/policy-store';
@@ -53,7 +53,7 @@ export interface DriftReport {
   drift: DriftSummary | null;
   /** Evidence-only fingerprints, comparable with each other: the sealed evidence (as the viewer may see it) and the current one. */
   sealedEvidenceSha256?: string;
-  /** Sealed work items the viewer cannot see in Jira; they are left out of the comparison. */
+  /** Sealed work items the viewer cannot see in this version now (hidden, deleted or moved); left out of the comparison. */
   hiddenCount?: number;
   currentSha256: string;
   current: PackSummary;
@@ -116,9 +116,12 @@ export function createReleaseService(deps: ReleaseServiceDeps) {
     };
   }
 
-  /** The sealed pack restricted to the work items the viewer can see now, and how many were left out. */
+  /**
+   * The sealed pack restricted to the sealed work items the viewer still finds in the version
+   * (their own search of it), and how many were left out: hidden from them, deleted, or moved.
+   */
   async function asViewerSees(snapshot: PackSnapshot): Promise<{ snapshot: PackSnapshot; hiddenCount: number }> {
-    const visible = await visibleIssueKeys(deps.jira, snapshot.changes.map((c) => c.key));
+    const visible = await releaseKeysAsViewer(deps.jira, { projectKey: snapshot.projectKey, version: { id: snapshot.version.id } });
     const shown = filterPack(snapshot, visible);
     return { snapshot: shown, hiddenCount: snapshot.changes.length - shown.changes.length };
   }

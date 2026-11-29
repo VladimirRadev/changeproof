@@ -1,4 +1,4 @@
-import type { JiraApi, JiraProjectApi, SearchRequest } from '../../src/jira/api';
+import { JiraApiError, type JiraApi, type JiraProjectApi, type SearchRequest } from '../../src/jira/api';
 import type { RawChangelogPage, RawCommentPage, RawIssue, RawRemoteLink, RawSearchPage, RawStatus, RawVersion } from '../../src/jira/raw-types';
 import { fixture, FIXTURE_ACCOUNT } from './fixtures';
 
@@ -10,8 +10,10 @@ export type FakeJira = JiraApi & JiraProjectApi;
  */
 export function fakeJira(
   overrides: Partial<FakeJira> = {},
-  /** Work items the viewer may see when ChangeProof asks Jira `key in (...)`. */
-  visible: ReadonlySet<string> = new Set(['CPT-1', 'CPT-2'])
+  /** Work items the viewer may see: `key in (...)` and the version search return only these. */
+  visible: ReadonlySet<string> = new Set(['CPT-1', 'CPT-2']),
+  /** Answer `key in (...)` with HTTP 400 when a key is unknown, as strict JQL validation does. */
+  options: { rejectUnknownKeys?: boolean } = {}
 ): FakeJira & { calls: string[] } {
   const calls: string[] = [];
   const api: FakeJira = {
@@ -29,10 +31,13 @@ export function fakeJira(
       const byKey = /^key in \(([^)]*)\)/.exec(request.jql);
       if (byKey) {
         const keys = byKey[1]!.split(',').map((k) => k.trim());
+        const unknown = keys.find((k) => !visible.has(k));
+        if (options.rejectUnknownKeys && unknown) throw new JiraApiError(400, 'JQL search', `An issue with key '${unknown}' does not exist`);
         return { issues: keys.filter((k) => visible.has(k)).map((key) => ({ key })), isLast: true };
       }
       if (!request.jql.includes('fixVersion = 10000')) return { issues: [], isLast: true };
-      return fixture<RawSearchPage>(request.nextPageToken ? 'search.page1.json' : 'search.page0.json');
+      const page = fixture<RawSearchPage>(request.nextPageToken ? 'search.page1.json' : 'search.page0.json');
+      return { ...page, issues: (page.issues ?? []).filter((i) => visible.has(i.key ?? '')) };
     },
     async getProjectVersions(projectKey) {
       calls.push(`versions ${projectKey}`);

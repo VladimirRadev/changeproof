@@ -198,28 +198,25 @@ export async function fetchReleaseRecords(
   return mapLimit(issues, options.concurrency ?? 4, (issue) => recordFromIssue(session, issue));
 }
 
-const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
-const KEYS_PER_QUERY = 100;
+const KEYS_PAGE_SIZE = 100;
 
 /**
- * Which of `keys` the user behind `api` can see: JQL `key in (...)` as that user, so Jira
- * applies their permissions. Keys that are not valid issue keys are never put into JQL.
+ * The keys of the version's work items as the user behind `api` sees them now: the same
+ * JQL as the release read (`project = X AND fixVersion = <id>`), run as that user and paged.
+ * A deleted or hidden work item simply is not in the answer, so this never fails on a key
+ * that no longer exists (a `key in (...)` query can be rejected for that).
  */
-export async function visibleIssueKeys(api: JiraApi, keys: readonly string[]): Promise<Set<string>> {
-  const wanted = [...new Set(keys.filter((k) => ISSUE_KEY.test(k)))];
-  const visible = new Set<string>();
-  for (let i = 0; i < wanted.length; i += KEYS_PER_QUERY) {
-    const jql = `key in (${wanted.slice(i, i + KEYS_PER_QUERY).join(', ')}) ORDER BY key ASC`;
-    let nextPageToken: string | undefined;
-    for (let page = 0; ; page++) {
-      if (page >= MAX_PAGES) throw new PageLimitError('The visibility check of the sealed work items has');
-      const result = await api.searchJql({ jql, fields: ['summary'], maxResults: KEYS_PER_QUERY, ...(nextPageToken ? { nextPageToken } : {}) });
-      for (const issue of result.issues ?? []) if (issue.key) visible.add(issue.key);
-      nextPageToken = result.nextPageToken;
-      if (result.isLast === true || !nextPageToken) break;
-    }
+export async function releaseKeysAsViewer(api: JiraApi, selector: ReleaseSelector): Promise<Set<string>> {
+  const jql = buildReleaseJql(selector.projectKey, selector.version);
+  const keys = new Set<string>();
+  let nextPageToken: string | undefined;
+  for (let page = 0; ; page++) {
+    if (page >= MAX_PAGES) throw new PageLimitError('The search for the work items of this version has');
+    const result = await api.searchJql({ jql, fields: ['summary'], maxResults: KEYS_PAGE_SIZE, ...(nextPageToken ? { nextPageToken } : {}) });
+    for (const issue of result.issues ?? []) if (issue.key) keys.add(issue.key);
+    nextPageToken = result.nextPageToken;
+    if (result.isLast === true || !nextPageToken) return keys;
   }
-  return visible;
 }
 
 /**

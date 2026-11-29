@@ -61,9 +61,24 @@ describe('sealed packs for a viewer who cannot see every sealed work item (findi
     expect(files.csv).not.toContain('CPT-2');
     expect(files.markdown).not.toContain('CPT-2');
     expect(files.markdown).toContain(
-      `1 sealed work item is hidden from you and left out of this export, so its SHA-256 differs from the seal fingerprint ${seal.sha256}.`
+      `1 sealed work item is hidden from you or no longer in this version, and left out of this export, so its SHA-256 differs from the seal fingerprint ${seal.sha256}.`
     );
     expect(files.sha256).not.toBe(seal.sha256);
+  });
+
+  it('a sealed work item that was deleted since never breaks drift or export (defect A)', async () => {
+    const kv = memoryKv();
+    const seals = createSealStore(kv);
+    const common = { policies: async () => ({ policy: resolvePolicy(), source: 'default' as const }), seals, now: () => '2026-11-29T00:00:00.000Z', clock: () => 0 };
+    const { seal } = await createReleaseService({ ...common, jira: fakeJira() }).seal('CPT', '1.0', FIXTURE_SITE, sealer);
+    // CPT-2 is deleted afterwards: strict JQL rejects any query that names it.
+    const later = createReleaseService({ ...common, jira: fakeJira({}, new Set(['CPT-1']), { rejectUnknownKeys: true }) });
+    const report = await later.drift('CPT', '1.0', FIXTURE_SITE, seal.sealId);
+    expect(report.hiddenCount).toBe(1);
+    expect(report.drift?.removed).toEqual([]);
+    const files = await later.exportFiles('CPT', '1.0', FIXTURE_SITE, seal.sealId);
+    expect(files.hiddenCount).toBe(1);
+    expect(files.json).not.toContain('CPT-2');
   });
 
   it('a viewer who sees everything gets the exact sealed text', async () => {

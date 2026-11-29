@@ -76,7 +76,10 @@ function percent(value: number | null): string {
 
 export function hiddenSentence(count: number, sealSha256: string): string {
   const items = count === 1 ? '1 sealed work item is' : `${count} sealed work items are`;
-  return `${items} hidden from you and left out of this export, so its SHA-256 differs from the seal fingerprint ${sealSha256}.`;
+  return (
+    `${items} hidden from you or no longer in this version, and left out of this export, so its SHA-256 differs from ` +
+    `the seal fingerprint ${sealSha256}.`
+  );
 }
 
 function markdownReport({ snapshot, seal, generatedAt, siteUrl, hiddenCount = 0 }: ExportInput, sha256: string): string {

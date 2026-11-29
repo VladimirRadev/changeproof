@@ -204,7 +204,10 @@ const statusName = (status: ControlStatus): string => STATUS_STYLE[status].label
 const verdictName = (v: string): string => (v === 'AUDIT_READY' ? 'Audit-ready' : 'Not audit-ready');
 
 const hiddenLine = (count: number | undefined): string | null =>
-  count ? `${count === 1 ? '1 sealed work item is' : `${count} sealed work items are`} hidden from you; they are left out of this comparison.` : null;
+  count
+    ? `${count === 1 ? '1 sealed work item is' : `${count} sealed work items are`} hidden from you or no longer in this version; ` +
+      'they are left out of this comparison.'
+    : null;
 
 const DriftResult = ({ report, timeZone }: { report: DriftView; timeZone?: string }) => {
   const sealed = `${formatLocal(report.seal.sealedAt, timeZone)} by ${report.seal.sealedBy.displayName}`;
@@ -340,9 +343,12 @@ const ExportModal = ({ files, onClose }: { files: ExportView; onClose: () => voi
       <ModalBody>
         <Stack space="space.200">
           {hidden > 0 && (
-            <SectionMessage appearance="warning" title={`${hidden === 1 ? '1 sealed work item is' : `${hidden} sealed work items are`} hidden from you`}>
+            <SectionMessage
+              appearance="warning"
+              title={`${hidden === 1 ? '1 sealed work item is' : `${hidden} sealed work items are`} hidden from you or no longer in this version`}
+            >
               <Text>
-                Jira does not let you see them, so this export leaves them out. Its SHA-256 is therefore not the seal fingerprint; ask
+                Your own Jira search of this version does not return them, so this export leaves them out. Its SHA-256 is therefore not the seal fingerprint; ask
                 someone who can see every work item of the release for the complete sealed pack.
               </Text>
             </SectionMessage>

@@ -162,8 +162,9 @@ assessment, an approval after release, and an emergency change without follow-up
 - **No LLM calls by the app.** No Forge LLM module and no `@forge/llm`. The Rovo agent runs on the site's own Rovo.
 - **Respects Jira permissions.** Every Jira read runs as the person viewing the page or chatting (`asUser`), so nobody
   sees evidence for work items they cannot open. A sealed pack may hold work items a later viewer cannot open: drift
-  and export then ask Jira, as that viewer, which sealed work items they can see, show only those, and say "N sealed
-  work items are hidden from you" (such an export is no longer the exact sealed text, and says so). The release page
+  and export then search the version in Jira as that viewer, show only the sealed work items that search returns, and
+  say "N sealed work items are hidden from you or no longer in this version" (such an export is no longer the exact
+  sealed text, and says so). A deleted work item therefore never breaks drift or export. The release page
   also says "N work items in this version are hidden from you": the app counts the version's work items as itself
   (an id-only search, so only the number is used) and compares the count with what the viewer's own search returned.
 - **Scopes and why:**
