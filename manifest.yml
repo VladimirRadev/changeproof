@@ -137,6 +137,15 @@ modules:
         - get-release-evidence
         - list-control-gaps
         - seal-evidence-pack
+  rovo:mcp:
+    - key: changeproof-mcp
+      name: ChangeProof
+      tools:
+        - get-change-evidence
+        - explain-control
+        - get-release-evidence
+        - list-control-gaps
+        - get-sealed-pack
   action:
     - key: get-change-evidence
       name: Get change evidence
@@ -192,6 +201,47 @@ modules:
           type: string
           required: false
           description: Optional control id C1 to C7 or a plain name such as segregation of duties. Empty means all controls.
+    - key: explain-control
+      name: Explain a control
+      function: explain-control-fn
+      actionVerb: GET
+      description: >
+        Explains one ChangeProof control (C1 to C7) for one Jira work item, whether it passes or fails: its status,
+        evidence sentence, findings and links, plus the work item's overall audit verdict.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The Jira work item key, for example PAY-9. Leave empty to use the work item the user is viewing.
+        control:
+          title: Control
+          type: string
+          required: true
+          description: One control id C1 to C7 or a plain name such as segregation of duties, edited after approval, risk or tests.
+    - key: get-sealed-pack
+      name: Get sealed evidence pack
+      function: get-sealed-pack-fn
+      actionVerb: GET
+      description: >
+        Returns the latest or a given sealed ChangeProof evidence pack of a Jira release: who sealed it and when, its
+        SHA-256, whether the stored pack still matches it, the sealed counts, and the drift since sealing.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PAY.
+        version:
+          title: Version
+          type: string
+          required: true
+          description: The version (release) name, for example 2.4.
+        sealId:
+          title: Seal id
+          type: string
+          required: false
+          description: Optional seal id from an earlier answer, for example 1764400000000-1a2b3c4d. Empty means the latest seal.
     - key: seal-evidence-pack
       name: Seal evidence pack
       function: seal-evidence-pack-fn
@@ -225,6 +275,10 @@ modules:
       handler: index.listControlGapsAction
     - key: seal-evidence-pack-fn
       handler: index.sealEvidencePackAction
+    - key: explain-control-fn
+      handler: index.explainControlAction
+    - key: get-sealed-pack-fn
+      handler: index.getSealedPackAction
 resources:
   - key: issue-panel
     path: src/frontend/issue-panel.tsx
@@ -242,6 +296,13 @@ permissions:
     - read:jira-user
     - storage:app
 app:
+  rovo:
+    tag: cproof
+    description: Audit evidence for Jira changes and releases, rebuilt from Jira history
+    keywords:
+      - audit
+      - compliance
+      - change-management
   runtime:
     name: nodejs24.x
     memoryMB: 256

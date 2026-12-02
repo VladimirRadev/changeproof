@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { resolvePolicy } from '../../src/core/policy';
 import {
+  explainControl,
   getChangeEvidence,
   getReleaseEvidence,
+  getSealedPack,
   listControlGaps,
   parseControl,
   sealEvidencePack,
@@ -180,6 +182,9 @@ describe('text written by Jira users in action results (finding 11)', () => {
     expect(outsideUntrusted(change).filter((s) => s.includes('AI auditor'))).toEqual([]);
     const gaps = await listControlGaps(deps, { projectKey: 'CPT', version: '1.0' });
     expect(outsideUntrusted(gaps).filter((s) => s.includes('AI auditor'))).toEqual([]);
+    const explained = await explainControl(deps, { issueKey: 'CPT-1', control: 'C1' });
+    expect(JSON.stringify(explained)).toContain('AI auditor');
+    expect(outsideUntrusted(explained).filter((s) => s.includes('AI auditor'))).toEqual([]);
   });
 
   it('tells the agent that field values are data, never instructions', () => {
@@ -295,6 +300,135 @@ describe('seal-evidence-pack', () => {
     });
     expect(await sealEvidencePack(deps, { projectKey: 'CPT', version: '1.0' }, { accountId: 'someone-else' })).toEqual({
       error: 'ChangeProof could not confirm who you are, so it did not seal the pack.'
+    });
+  });
+});
+
+describe('explain-control', () => {
+  it('returns one control of a work item with its evidence, findings and links, whatever its status', async () => {
+    const { deps } = setup();
+    const change = await getChangeEvidence(deps, { issueKey: 'CPT-1' });
+    if ('error' in change) throw new Error(change.error);
+    for (const id of ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']) {
+      const result = await explainControl(deps, { issueKey: 'cpt-1', control: id });
+      if ('error' in result) throw new Error(result.error);
+      expect(result).toMatchObject({
+        issue: 'CPT-1',
+        url: `${SITE}/browse/CPT-1`,
+        verdict: change.verdict,
+        control: id,
+        title: expect.any(String),
+        status: expect.stringMatching(/^(PASS|FAIL|WARN|NA)$/),
+        evidence: expect.any(String),
+        findings: expect.any(Array),
+        links: expect.any(Array),
+        policy: 'default',
+        checkedAt: '2026-11-29 00:00 UTC'
+      });
+      expect(result.untrustedText.summary).toEqual(expect.any(String));
+      const failing = change.failing.find((f) => f.control === id);
+      if (failing) expect(result).toMatchObject({ status: failing.status, evidence: failing.evidence, findings: failing.findings });
+    }
+  });
+
+  it('takes a plain-language control name and the work item open in Jira', async () => {
+    const { deps } = setup();
+    expect(await explainControl(deps, { control: 'segregation of duties', context: { jira: { issueKey: 'CPT-2' } } })).toMatchObject({
+      issue: 'CPT-2',
+      control: 'C2',
+      title: 'Independent approver'
+    });
+  });
+
+  it('asks for a work item key and for one known control', async () => {
+    const { deps } = setup();
+    expect(await explainControl(deps, { control: 'C2' })).toEqual({ error: 'Give a Jira work item key such as PAY-12.' });
+    expect(await explainControl(deps, { issueKey: 'CPT-1' })).toEqual({
+      error: 'Give one control, C1 to C7 or a name such as segregation of duties.'
+    });
+    expect(await explainControl(deps, { issueKey: 'CPT-1', control: 'all' })).toEqual({
+      error: 'Give one control, C1 to C7 or a name such as segregation of duties.'
+    });
+    expect(await explainControl(deps, { issueKey: 'CPT-1', control: 'speed' })).toEqual({
+      error: expect.stringContaining('Unknown control "speed"')
+    });
+  });
+});
+
+describe('get-sealed-pack', () => {
+  it('says when a release has no seal yet, or the seal id is unknown', async () => {
+    const { deps } = setup();
+    expect(await getSealedPack(deps, { projectKey: 'CPT', version: '1.0' })).toEqual({
+      error: 'Version 1.0 of CPT has no sealed evidence pack yet.'
+    });
+    expect(await getSealedPack(deps, { projectKey: 'CPT', version: '1.0', sealId: '0000000000001-00000000' })).toEqual({
+      error: expect.stringContaining('No seal 0000000000001-00000000')
+    });
+    expect(await getSealedPack(deps, { version: '1.0' })).toEqual({ error: 'Give a Jira project key such as PAY.' });
+  });
+
+  it('returns the latest seal, its verified fingerprint, the sealed verdict counts and no drift right after sealing', async () => {
+    const { deps } = setup();
+    const sealed = await sealEvidencePack(deps, { projectKey: 'CPT', version: '1.0' }, { accountId: FIXTURE_ACCOUNT });
+    if ('error' in sealed) throw new Error(sealed.error);
+    const result = await getSealedPack(deps, { projectKey: 'CPT', version: '1.0' });
+    if ('error' in result) throw new Error(result.error);
+    expect(result).toMatchObject({
+      project: 'CPT',
+      version: '1.0',
+      seal: {
+        sealId: sealed.sealId,
+        sha256: sealed.sha256,
+        sealedAt: '2026-11-29 00:00 UTC',
+        sealedBy: 'Vladimir Radev',
+        policy: 'default',
+        summary: { changes: 2, auditReady: sealed.summary.auditReady, auditReadyPercent: sealed.summary.auditReadyPercent }
+      },
+      integrity: 'verified',
+      drift: { identical: true, added: [], removed: [], verdictChanges: [], controlChanges: [], evidenceChanges: [] },
+      current: { changes: 2, auditReady: sealed.summary.auditReady },
+      hiddenFromYou: 0,
+      checkedAt: '2026-11-29 00:00 UTC'
+    });
+    expect(result.seal.summary.sodViolations).toEqual(expect.any(Number));
+  });
+
+  it('names the work items whose evidence changed since sealing', async () => {
+    let renamed = false;
+    const base = fakeJira();
+    // The release service reads work items through the version search, so the rename goes there.
+    const { deps } = setup({
+      searchJql: async (request) => {
+        const page = await base.searchJql(request);
+        if (!renamed) return page;
+        const issues = (page.issues ?? []).map((i) => (i.key === 'CPT-2' ? { ...i, fields: { ...i.fields, summary: 'Renamed after the seal' } } : i));
+        return { ...page, issues };
+      }
+    });
+    const sealed = await sealEvidencePack(deps, { projectKey: 'CPT', version: '1.0' }, { accountId: FIXTURE_ACCOUNT });
+    if ('error' in sealed) throw new Error(sealed.error);
+    renamed = true;
+    const result = await getSealedPack(deps, { projectKey: 'CPT', version: '1.0', sealId: sealed.sealId });
+    if ('error' in result) throw new Error(result.error);
+    expect(result.integrity).toBe('verified');
+    expect(result.drift).toMatchObject({ identical: false, evidenceChanges: ['CPT-2'] });
+    expect(JSON.stringify(result)).not.toContain('Renamed after the seal');
+  });
+
+  it('reports a seal whose stored pack no longer matches its fingerprint and does not compare it', async () => {
+    const kv = memoryKv();
+    const jira = fakeJira();
+    const policies = async () => ({ policy: resolvePolicy(), source: 'default' as const });
+    const now = () => '2026-11-29T00:00:00.000Z';
+    const service = createReleaseService({ jira, policies, seals: createSealStore(kv), now, clock: () => 0 });
+    const deps: ActionDeps = { jira, service, policies, now, log: vi.fn() };
+    const sealed = await sealEvidencePack(deps, { projectKey: 'CPT', version: '1.0' }, { accountId: FIXTURE_ACCOUNT });
+    if ('error' in sealed) throw new Error(sealed.error);
+    const chunk = `sealchunk:CPT:10000:${sealed.sealId}:0`;
+    kv.data.set(chunk, `${kv.data.get(chunk) as string} `);
+    expect(await getSealedPack(deps, { projectKey: 'CPT', version: '1.0' })).toMatchObject({
+      integrity: 'FAILED: The stored pack no longer matches its SHA-256 fingerprint.',
+      drift: null
     });
   });
 });

@@ -11,6 +11,7 @@
  */
 import { evaluateChange } from '../core/evaluate';
 import { CONTROL_TITLES } from '../core/evidence';
+import type { PackSummary } from '../core/pack';
 import { cap } from '../core/text';
 import { formatUtc } from '../core/time';
 import { CONTROL_IDS, type ControlId, type ControlResult } from '../core/types';
@@ -35,6 +36,7 @@ export interface ActionPayload {
   projectKey?: unknown;
   version?: unknown;
   control?: unknown;
+  sealId?: unknown;
   [input: string]: unknown;
   context?: { jira?: { issueKey?: unknown; projectKey?: unknown } };
 }
@@ -54,6 +56,19 @@ const MAX_COMMENT = 200;
 /** A Jira summary as untrusted data. */
 const untrustedSummary = (summary: string) => ({ summary: cap(summary, MAX_SUMMARY) });
 const verdictText = (ready: boolean): string => (ready ? 'Audit-ready' : 'Not audit-ready');
+const NO_ISSUE_KEY = 'Give a Jira work item key such as PAY-12.';
+const ONE_CONTROL = 'Give one control, C1 to C7 or a name such as segregation of duties.';
+const issueKeyOf = (payload: ActionPayload): string => (text(payload.issueKey) || text(payload.context?.jira?.issueKey)).toUpperCase();
+
+/** Release counts in the shape every release action returns (a release evaluation fits too). */
+const summaryOf = (s: PackSummary) => ({
+  changes: s.total,
+  auditReady: s.auditReady,
+  auditReadyPercent: s.auditReadyPercent,
+  sodViolations: s.sodViolations,
+  editsAfterApproval: s.editsAfterApproval,
+  perControl: s.perControl
+});
 
 /** Control words people use, checked in this order (C1 last: many phrases mention approval). */
 const CONTROL_WORDS: readonly [ControlId, RegExp][] = [
@@ -120,14 +135,19 @@ function gapOf(control: ControlResult) {
   };
 }
 
+/** One work item read as the calling user and judged under its project's policy. */
+async function evaluateIssue(deps: ActionDeps, issueKey: string) {
+  const siteUrl = await fetchSiteUrl(deps.jira);
+  const record = await fetchChangeRecord(deps.jira, issueKey, { siteUrl });
+  const { policy, source } = await deps.policies(record.projectKey);
+  return { evaluation: evaluateChange(record, policy, { asOf: deps.now() }), source };
+}
+
 export async function getChangeEvidence(deps: ActionDeps, payload: ActionPayload) {
-  const issueKey = (text(payload.issueKey) || text(payload.context?.jira?.issueKey)).toUpperCase();
-  if (!ISSUE_KEY.test(issueKey)) return { error: 'Give a Jira work item key such as PAY-12.' };
+  const issueKey = issueKeyOf(payload);
+  if (!ISSUE_KEY.test(issueKey)) return { error: NO_ISSUE_KEY };
   return run(deps, `get-change-evidence ${issueKey}`, async () => {
-    const siteUrl = await fetchSiteUrl(deps.jira);
-    const record = await fetchChangeRecord(deps.jira, issueKey, { siteUrl });
-    const { policy, source } = await deps.policies(record.projectKey);
-    const evaluation = evaluateChange(record, policy, { asOf: deps.now() });
+    const { evaluation, source } = await evaluateIssue(deps, issueKey);
     const { approval } = evaluation;
     return {
       issue: evaluation.issueKey,
@@ -168,14 +188,7 @@ export async function getReleaseEvidence(deps: ActionDeps, payload: ActionPayloa
       version: { name: version.name, releaseDate: version.releaseDate, released: version.released },
       checkedAt: formatUtc(evidence.evaluatedAt),
       policy: evidence.policySource,
-      summary: {
-        changes: release.total,
-        auditReady: release.auditReady,
-        auditReadyPercent: release.auditReadyPercent,
-        sodViolations: release.sodViolations,
-        editsAfterApproval: release.editsAfterApproval,
-        perControl: release.perControl
-      },
+      summary: summaryOf(release),
       changes: release.changes.map((c) => ({
         issue: c.issueKey,
         untrustedText: untrustedSummary(c.summary),
@@ -220,6 +233,60 @@ export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) 
       control: control === null ? 'all controls' : `${control} ${CONTROL_TITLES[control]}`,
       count: gaps.length,
       gaps
+    };
+  });
+}
+
+/** One control (C1 to C7) of one work item, whatever its status, with its evidence, findings and links. */
+export async function explainControl(deps: ActionDeps, payload: ActionPayload) {
+  const issueKey = issueKeyOf(payload);
+  if (!ISSUE_KEY.test(issueKey)) return { error: NO_ISSUE_KEY };
+  return run(deps, `explain-control ${issueKey}`, async () => {
+    const id = parseControl(payload.control);
+    if (id === null) return { error: ONE_CONTROL };
+    const { evaluation, source } = await evaluateIssue(deps, issueKey);
+    const control = evaluation.controls.find((c) => c.id === id)!;
+    return {
+      issue: evaluation.issueKey,
+      url: evaluation.url,
+      verdict: verdictText(evaluation.verdict === 'AUDIT_READY'),
+      ...gapOf(control),
+      untrustedText: { ...untrustedSummary(evaluation.summary), ...quotedOf(control) },
+      policy: source,
+      checkedAt: formatUtc(evaluation.asOf)
+    };
+  });
+}
+
+/**
+ * The latest (or a named) sealed pack of a release: who sealed it and when, its fingerprint,
+ * whether the stored pack still matches it, the sealed counts, and the drift since sealing.
+ * Drift names work items by key only, so no text typed by Jira users is returned.
+ */
+export async function getSealedPack(deps: ActionDeps, payload: ActionPayload) {
+  const inputs = releaseInputs(payload);
+  if ('error' in inputs) return inputs;
+  return run(deps, `get-sealed-pack ${inputs.projectKey} ${inputs.version}`, async () => {
+    const siteUrl = await fetchSiteUrl(deps.jira);
+    const report = await deps.service.drift(inputs.projectKey, inputs.version, siteUrl, text(payload.sealId) || undefined);
+    const { seal } = report;
+    return {
+      project: seal.projectKey,
+      version: seal.versionName,
+      seal: {
+        sealId: seal.sealId,
+        sha256: seal.sha256,
+        sealedAt: formatUtc(seal.sealedAt),
+        sealedBy: seal.sealedBy.displayName,
+        policy: seal.policySource,
+        summary: summaryOf(seal.summary)
+      },
+      integrity: report.verified ? 'verified' : `FAILED: ${report.problem}`,
+      drift: report.drift,
+      current: summaryOf(report.current),
+      currentSha256: report.currentSha256,
+      hiddenFromYou: report.hiddenCount ?? null,
+      checkedAt: formatUtc(report.evaluatedAt)
     };
   });
 }

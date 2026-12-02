@@ -8,8 +8,10 @@ import { createForgeKvs } from '../storage/forge-kvs';
 import { createPolicyStore } from '../storage/policy-store';
 import { createSealStore } from '../storage/seal-store';
 import {
+  explainControl,
   getChangeEvidence,
   getReleaseEvidence,
+  getSealedPack,
   listControlGaps,
   sealEvidencePack,
   type ActionContext,
@@ -36,6 +38,8 @@ function deps(): ActionDeps {
 export const getChangeEvidenceAction = (payload: ActionPayload) => getChangeEvidence(deps(), payload ?? {});
 export const getReleaseEvidenceAction = (payload: ActionPayload) => getReleaseEvidence(deps(), payload ?? {});
 export const listControlGapsAction = (payload: ActionPayload) => listControlGaps(deps(), payload ?? {});
+export const explainControlAction = (payload: ActionPayload) => explainControl(deps(), payload ?? {});
+export const getSealedPackAction = (payload: ActionPayload) => getSealedPack(deps(), payload ?? {});
 /** The second argument of a Forge function: the account sits in `principal`; Rovo docs also name `accountId`. */
 interface ForgeFunctionContext {
   accountId?: string;
