@@ -121,6 +121,49 @@ The actions read Jira as the person chatting and return compact JSON with verdic
 the agent quotes. The seal is recorded under the account from the Forge context, never from chat input, and only a project administrator
 or Jira administrator (checked with Jira as that user) can seal.
 
+## Atlassian MCP server: ChangeProof tools for any AI agent
+
+ChangeProof declares a `rovo:mcp` module, so the Atlassian MCP server serves its read-only tools at
+
+```
+https://mcp.atlassian.com/forge/0129547d-7acb-4db5-8631-c1e5bd5b794d
+```
+
+Custom agents in Rovo Studio and third-party MCP clients (Claude Code, VS Code, Cursor and others) can call them.
+
+| Tool | Inputs | What it answers |
+|---|---|---|
+| `get-change-evidence` | `issueKey` | Is this work item audit-ready? Who approved it, when, and which controls fail or warn. |
+| `explain-control` | `issueKey`, `control` | One control (C1 to C7, or a name such as "segregation of duties") of one work item, passing or not, with its evidence. |
+| `get-release-evidence` | `projectKey`, `version` | Audit-ready count and %, segregation-of-duties violations, edits after approval, every work item with its gaps. |
+| `list-control-gaps` | `projectKey`, `version`, `control`? | Every failing or warning control in a release, or only those of one control. |
+| `get-sealed-pack` | `projectKey`, `version`, `sealId`? | The latest (or a named) sealed pack: who sealed it and when, its SHA-256, whether the stored pack still matches it, and the drift since sealing. |
+
+The tools are the same Forge `action` modules and the same engine as the Jira pages and the Rovo agent, so every
+client gets the same verdicts. Each call reads Jira as the signed-in user (`asUser`), so an agent sees exactly the
+work items that person can open. Text typed by Jira users comes back only in fields named `untrustedText`. Sealing is
+not offered as an MCP tool: it freezes audit evidence, so it stays in Jira (Release evidence page, or the Rovo agent,
+which asks for confirmation), for project and Jira administrators only.
+
+### Connect a third-party agent and add the skill
+
+1. A site or organization admin turns the tools on, because external MCP access is off by default:
+   **admin.atlassian.com → Apps → Sites → your site → Connected apps → ChangeProof → Tools**.
+2. Open ChangeProof once in Jira (for example the **Audit evidence** panel of any work item) and allow access if Jira
+   asks: tools that read Jira as you need that consent.
+3. Add the server to your client. Claude Code:
+   `claude mcp add --transport http changeproof https://mcp.atlassian.com/forge/0129547d-7acb-4db5-8631-c1e5bd5b794d`,
+   then `/mcp` and sign in; pick your site on the Atlassian consent screen (OAuth 2.1).
+4. Add the open-source skill [`skills/changeproof/SKILL.md`](skills/changeproof/SKILL.md). It teaches the agent the seven
+   controls, which tool answers which question, how to treat `untrustedText`, and how to word an answer for an auditor.
+   Claude Code: copy the folder `skills/changeproof` to `~/.claude/skills/` (or to `.claude/skills/` of a project).
+   Any agent that reads Agent Skills ([agentskills.io](https://agentskills.io/specification)) loads the same folder.
+5. Ask, for example: "Is PAY 2.4 audit-ready?", "Why does PAY-9 fail segregation of duties?", "Has anything changed
+   since we sealed 2.3?".
+
+In Rovo: **Create agent → skip to manual step → Tools → Add tools → Connected apps → ChangeProof**, pick the tools and
+publish the agent.
+
 ## Install
 
 - **Judges:** use the installation link from the Devpost submission and pick a Jira site. The agent needs Rovo on the site.
