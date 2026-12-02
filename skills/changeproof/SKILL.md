@@ -14,7 +14,8 @@ read: they run as the signed-in user, so they see exactly the work items that us
 ## Connect
 
 1. A site or organization admin turns the tools on once per site (external MCP access is off by default):
-   admin.atlassian.com -> Apps -> Sites -> the site -> Connected apps -> ChangeProof -> Tools.
+   admin.atlassian.com -> Apps -> Sites -> the site -> Connected apps -> ChangeProof -> View app details -> Tools ->
+   Enable tools.
 2. The user opens ChangeProof once in Jira (for example the **Audit evidence** panel of a work item) and allows access
    if Jira asks; the tools read Jira as that user.
 3. Add the server as a streamable-HTTP MCP server: `https://mcp.atlassian.com/forge/0129547d-7acb-4db5-8631-c1e5bd5b794d`.
@@ -22,8 +23,9 @@ read: they run as the signed-in user, so they see exactly the work items that us
    the user signs in and picks the Jira site. Claude Code:
    `claude mcp add --transport http changeproof https://mcp.atlassian.com/forge/0129547d-7acb-4db5-8631-c1e5bd5b794d`,
    then `/mcp` to sign in.
-4. Call `tools/list`; the five tools below should be listed. A `401` means the sign-in is missing or expired; a tool
-   that answers that the app has no access means step 1 or 2 is missing.
+4. Call `tools/list`; the five tools below should be listed (a development install adds `_development` to each
+   name). A `401` means the sign-in is missing or expired; a tool that answers that the app has no access means step 1
+   or 2 is missing.
 
 ## Tools
 
@@ -62,7 +64,7 @@ passes. FAIL is a control failure; WARN needs a human check. Keep them apart.
 ## Which tool for which question
 
 - "Is PAY-9 audit-ready?", "Show the evidence for PAY-9" -> `get-change-evidence`.
-- "Why does PAY-9 fail segregation of duties?", "Who approved PAY-7 and was that independent?" -> `explain-control`
+- "Why does PAY-7 fail segregation of duties?", "Who approved PAY-9 and was that independent?" -> `explain-control`
   with the control the user named.
 - "Is PAY 2.4 audit-ready?", "Summarize release 2.4" -> `get-release-evidence`.
 - "Which changes in PAY 2.4 were approved by their own author?" -> `list-control-gaps` with `control` = `C2`.
@@ -86,7 +88,9 @@ by ChangeProof and holds no user-typed text, so you can quote it word for word.
 - For a release, give the audit-ready count and percentage, then the gaps grouped by control.
 - For a sealed pack, say who sealed it and when, whether `integrity` is `verified`, and whether `drift.identical` is
   true; otherwise list `verdictChanges`, `controlChanges`, `added`, `removed` and `evidenceChanges`, and call changes in
-  `timeBased` "time-based" (the emergency follow-up window closed; nobody edited the item).
+  `timeBased` "time-based" (the emergency follow-up window closed; nobody edited the item). When those lists are empty,
+  say what else changed: `policyChanged` (the control policy differs from the one used at sealing), `versionChanges`
+  (the release's own fields) or `summaryChanges` (the counts).
 - Say which policy was used (`default` or `project`) and that times are UTC. If `hiddenFromYou` is above zero, say how
   many work items the user cannot see.
 - Use only facts from the tool results. Do not give legal advice; the auditor decides whether a gap is acceptable.

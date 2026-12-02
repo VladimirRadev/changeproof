@@ -148,7 +148,8 @@ which asks for confirmation), for project and Jira administrators only.
 ### Connect a third-party agent and add the skill
 
 1. A site or organization admin turns the tools on, because external MCP access is off by default:
-   **admin.atlassian.com → Apps → Sites → your site → Connected apps → ChangeProof → Tools**.
+   **admin.atlassian.com → Apps → Sites → your site → Connected apps → ChangeProof → View app details → Tools →
+   Enable tools**.
 2. Open ChangeProof once in Jira (for example the **Audit evidence** panel of any work item) and allow access if Jira
    asks: tools that read Jira as you need that consent.
 3. Add the server to your client. Claude Code:
@@ -158,7 +159,7 @@ which asks for confirmation), for project and Jira administrators only.
    controls, which tool answers which question, how to treat `untrustedText`, and how to word an answer for an auditor.
    Claude Code: copy the folder `skills/changeproof` to `~/.claude/skills/` (or to `.claude/skills/` of a project).
    Any agent that reads Agent Skills ([agentskills.io](https://agentskills.io/specification)) loads the same folder.
-5. Ask, for example: "Is PAY 2.4 audit-ready?", "Why does PAY-9 fail segregation of duties?", "Has anything changed
+5. Ask, for example: "Is PAY 2.4 audit-ready?", "Why does PAY-7 fail segregation of duties?", "Has anything changed
    since we sealed 2.3?".
 
 In Rovo: **Create agent → skip to manual step → Tools → Add tools → Connected apps → ChangeProof**, pick the tools and
