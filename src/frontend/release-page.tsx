@@ -454,6 +454,8 @@ const App = () => {
       .then((response) => {
         if (!response.ok) return setError(response.error);
         setView(response.view);
+        // Drift and export now compare with the seal just made.
+        setBaselineId(response.seal.sealId);
         setNotice(
           `Sealed by ${response.seal.sealedBy.displayName} at ${formatLocal(response.seal.sealedAt, timeZone)}. ` +
             `SHA-256 ${response.seal.sha256}.`
