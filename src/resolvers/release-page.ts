@@ -5,7 +5,7 @@
  * from the page payload.
  */
 import type { JiraProjectApi } from '../jira/api';
-import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_SEAL } from '../jira/project';
+import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_ENABLE as NOT_ADMIN_ENABLE_TEXT, NOT_ADMIN_SEAL } from '../jira/project';
 import type { ReleaseEvidence, ReleaseService } from '../service/release-service';
 import type { ProjectStore } from '../storage/project-store';
 import type {
@@ -132,7 +132,7 @@ export async function exportPackFiles(deps: ReleasePageDeps, ctx: PageContext, v
 
 const NOT_ADMIN_ENABLE: Failure = {
   ok: false,
-  error: 'Only project administrators can enable ChangeProof. Ask one of them to turn it on in Space settings → Apps → ChangeProof.'
+  error: NOT_ADMIN_ENABLE_TEXT
 };
 
 /** The banner's Enable button: project or Jira administrators only, checked as the calling user. */

@@ -114,6 +114,9 @@ modules:
 
         - For a release, give the audit-ready count and percentage, then the gaps grouped by control.
 
+        - A FAIL or WARN can carry nextStep: ChangeProof's own sentence on how to close that gap. When the user asks
+        what to do, or how to make a change audit-ready, quote it word for word under the gap it belongs to.
+
         - Say which policy was used (default or project) and that times are in UTC. If the result says some work
         items are hidden from the user, say how many.
 

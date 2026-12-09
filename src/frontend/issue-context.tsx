@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import ForgeReconciler, { Button, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { ChangeEvaluation } from '../core/types';
-import { ControlList, formatLocal, gapSentence, NotEnabledNote, STATUS_STYLE, VerdictLozenge, verdictCounts } from './components/controls';
+import { ControlList, formatLocal, gapSentence, NextStep, NotEnabledNote, STATUS_STYLE, VerdictLozenge, verdictCounts } from './components/controls';
 import { approvalHint } from '../shared/onboarding';
 import { useChangeEvidence } from './components/use-change-evidence';
 
@@ -27,12 +27,15 @@ const Compact = ({ evaluation, timeZone, onRefresh }: { evaluation: ChangeEvalua
       {!expanded && gaps.length > 0 && (
         <Stack space="space.050">
           {gaps.map((control) => (
-            <Inline key={control.id} space="space.100" alignBlock="center">
-              <Lozenge appearance={STATUS_STYLE[control.status].appearance}>{STATUS_STYLE[control.status].label}</Lozenge>
-              <Text size="small">
-                {control.id} {control.title}
-              </Text>
-            </Inline>
+            <Stack key={control.id} space="space.050">
+              <Inline space="space.100" alignBlock="center">
+                <Lozenge appearance={STATUS_STYLE[control.status].appearance}>{STATUS_STYLE[control.status].label}</Lozenge>
+                <Text size="small">
+                  {control.id} {control.title}
+                </Text>
+              </Inline>
+              {control.nextStep && <NextStep text={control.nextStep} />}
+            </Stack>
           ))}
         </Stack>
       )}
@@ -60,7 +63,7 @@ const Compact = ({ evaluation, timeZone, onRefresh }: { evaluation: ChangeEvalua
 };
 
 const App = () => {
-  const { response, loading, load, timeZone } = useChangeEvidence();
+  const { response, loading, load, enable, timeZone } = useChangeEvidence();
   if (!response || (loading && !response.ok)) {
     return (
       <Inline space="space.100" alignBlock="center">
@@ -69,7 +72,7 @@ const App = () => {
       </Inline>
     );
   }
-  if (response.ok && !response.enabled) return <NotEnabledNote />;
+  if (response.ok && !response.enabled) return <NotEnabledNote onEnable={response.canEnable ? enable : undefined} busy={loading} />;
   if (!response.ok) {
     return (
       <SectionMessage appearance="warning" title="ChangeProof could not check this work item">

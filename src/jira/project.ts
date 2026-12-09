@@ -106,6 +106,8 @@ export async function fetchCurrentUser(api: JiraProjectApi): Promise<CurrentUser
  * (ADMINISTER_PROJECTS) or a Jira administrator (ADMINISTER), the same people Jira lets
  * open the project settings.
  */
+export const NOT_ADMIN_ENABLE =
+  'Only project administrators can enable ChangeProof. Ask one of them to turn it on in Space settings → Apps → ChangeProof.';
 export const NOT_ADMIN_SEAL =
   'Only project administrators or Jira administrators can seal an evidence pack. Ask one of them to seal this release.';
 

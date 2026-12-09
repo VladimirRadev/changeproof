@@ -3,7 +3,7 @@
  * release page: status lozenges, one row per control, and local time formatting.
  */
 import React from 'react';
-import { Inline, Link, List, ListItem, Lozenge, Stack, Text } from '@forge/react';
+import { Button, Inline, Link, List, ListItem, Lozenge, Stack, Text } from '@forge/react';
 import type { ChangeEvaluation, ControlResult, ControlStatus } from '../../core/types';
 
 export type LozengeAppearance = 'success' | 'removed' | 'moved' | 'default';
@@ -29,13 +29,24 @@ export function formatLocal(iso: string, timeZone: string | undefined): string {
 export const ENABLE_HOW =
   'A project administrator can turn it on in Space settings (project settings) → Apps → ChangeProof → "Enable ChangeProof for this project".';
 
-/** The short, neutral note shown on a work item of a project that has not enabled ChangeProof. */
-export const NotEnabledNote = () => (
-  <Stack space="space.050">
+/**
+ * The short, neutral note shown on a work item of a project that has not enabled ChangeProof;
+ * administrators (onEnable set) get a button that switches it on right here.
+ */
+export const NotEnabledNote = ({ onEnable, busy = false }: { onEnable?: () => void; busy?: boolean }) => (
+  <Stack space="space.100">
     <Text size="small">ChangeProof is not enabled for this project.</Text>
-    <Text size="small" color="color.text.subtle">
-      {ENABLE_HOW}
-    </Text>
+    {onEnable ? (
+      <Inline>
+        <Button appearance="primary" onClick={onEnable} isDisabled={busy}>
+          {busy ? 'Enabling…' : 'Enable ChangeProof for this project'}
+        </Button>
+      </Inline>
+    ) : (
+      <Text size="small" color="color.text.subtle">
+        {ENABLE_HOW}
+      </Text>
+    )}
   </Stack>
 );
 
@@ -70,6 +81,7 @@ export const ControlRow = ({ control }: { control: ControlResult }) => (
           ))}
         </List>
       )}
+      {control.nextStep && <NextStep text={control.nextStep} />}
       {control.links.length > 0 && (
         <Inline space="space.150" shouldWrap>
           {control.links.map((link) => (
@@ -81,6 +93,13 @@ export const ControlRow = ({ control }: { control: ControlResult }) => (
       )}
     </Stack>
   </Stack>
+);
+
+/** "Next step: ..." under a failing or warning control. */
+export const NextStep = ({ text }: { text: string }) => (
+  <Text size="small" color="color.text.subtle">
+    Next step: {text}
+  </Text>
 );
 
 export const ControlList = ({ controls }: { controls: readonly ControlResult[] }) => (

@@ -9,7 +9,7 @@ import { createForgeKvs } from '../storage/forge-kvs';
 import { createPolicyStore } from '../storage/policy-store';
 import { createProjectStore } from '../storage/project-store';
 import { createSealStore } from '../storage/seal-store';
-import { loadChangeEvidence } from './issue-panel';
+import { enableFromWorkItem, loadChangeEvidence } from './issue-panel';
 import { checkDrift, enableProject, exportPackFiles, getRelease, listVersions, sealRelease, type PageContext } from './release-page';
 import { getSettings, resetSettings, saveSettings, setProjectEnabled } from './settings-page';
 
@@ -37,14 +37,22 @@ function pageContext(context: unknown): PageContext {
   return { projectKey: extensionOf(context).project?.key, accountId: (context as ForgeContext).accountId };
 }
 
+function panelDeps() {
+  return { jira: createForgeJiraApi(), isEnabled: projects.isEnabled, getPolicy: policies.getPolicy, now, log };
+}
+
+function panelRequest(context: unknown) {
+  const extension = extensionOf(context);
+  return { issueKey: extension.issue?.key, projectKey: extension.project?.key };
+}
+
 export const issuePanelHandler = makeResolver<PanelDefs>({
-  async getChangeEvidence({ context }) {
-    const extension = extensionOf(context);
-    return loadChangeEvidence(
-      { jira: createForgeJiraApi(), isEnabled: projects.isEnabled, getPolicy: policies.getPolicy, now, log },
-      { issueKey: extension.issue?.key, projectKey: extension.project?.key }
-    );
-  }
+  getChangeEvidence: ({ context }) => loadChangeEvidence(panelDeps(), panelRequest(context)),
+  enableProject: ({ context }) =>
+    enableFromWorkItem(
+      { ...panelDeps(), setEnabled: projects.setEnabled },
+      { ...panelRequest(context), accountId: (context as ForgeContext).accountId }
+    )
 });
 
 export const releasePageHandler = makeResolver<ReleaseDefs>({

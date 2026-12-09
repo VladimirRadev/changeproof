@@ -154,7 +154,8 @@ export interface ControlResult {
    */
   redacted?: { evidence: string; findings: string[] };
   /** The user-typed text quoted in `evidence` / `findings`, for the actions' untrustedText fields. */
-  userText?: string[];
+  userText?: string[];  /** What a person can do about a FAIL or WARN (core/next-step.ts); never part of a sealed pack. */
+  nextStep?: string;
 }
 
 /** An approval found in the history: a transition into an approval status, or an approval comment. */

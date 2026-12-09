@@ -77,7 +77,8 @@ describe('get-change-evidence', () => {
       status: expect.stringMatching(/FAIL|WARN/),
       evidence: expect.any(String),
       findings: expect.any(Array),
-      links: expect.any(Array)
+      links: expect.any(Array),
+      nextStep: expect.stringMatching(/\.$/)
     });
     expect([...result.passing, ...result.notApplicable, ...result.failing.map((f) => f.control)]).toHaveLength(7);
   });
@@ -149,6 +150,7 @@ describe('text written by Jira users in action results (finding 11)', () => {
     const gaps = await listControlGaps(deps, { projectKey: 'CPT', version: '1.0' });
     if ('error' in gaps) throw new Error(gaps.error);
     expect(gaps.gaps.every((g) => !('summary' in g) && g.untrustedText.summary.length <= 200)).toBe(true);
+    expect(gaps.gaps.every((g) => typeof g.nextStep === 'string' && g.nextStep.length > 20)).toBe(true);
   });
 
   it('sends no user-typed text inside evidence or findings, only inside untrustedText (re-review of finding 11)', async () => {

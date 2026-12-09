@@ -7,6 +7,7 @@ import { checkRiskAssessment } from './controls/c5-risk-assessment';
 import { checkTestEvidence } from './controls/c6-test-evidence';
 import { checkEmergencyFollowUp } from './controls/c7-emergency-follow-up';
 import type { Policy } from './policy';
+import { withNextStep } from './next-step';
 import {
   CONTROL_IDS,
   type ChangeEvaluation,
@@ -36,7 +37,7 @@ export interface EvaluateOptions {
 /** Runs C1..C7 on one change. Audit-ready only when every applicable control passes. */
 export function evaluateChange(record: ChangeRecord, policy: Policy, { asOf }: EvaluateOptions): ChangeEvaluation {
   const context = createContext(record, policy, asOf);
-  const controls = CHECKS.map((check) => check(context));
+  const controls = CHECKS.map((check) => withNextStep(check(context), policy));
   const ready = controls.every((c) => c.status === 'PASS' || c.status === 'NA');
   return {
     issueKey: record.key,

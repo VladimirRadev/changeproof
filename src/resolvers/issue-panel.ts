@@ -7,9 +7,10 @@
 import { evaluateChange } from '../core/evaluate';
 import { JiraApiError, type JiraApi, type JiraProjectApi } from '../jira/api';
 import { fetchChangeRecord, PageLimitError } from '../jira/fetch';
-import { fetchSiteUrl } from '../jira/project';
+import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_ENABLE } from '../jira/project';
 import type { PanelResponse } from '../shared/panel-contract';
 import type { PolicyReader } from '../storage/policy-store';
+import type { ProjectStore } from '../storage/project-store';
 
 export interface PanelDeps {
   jira: JiraApi & JiraProjectApi;
@@ -42,7 +43,10 @@ export async function loadChangeEvidence(deps: PanelDeps, request: PanelRequest)
   if (!issueKey || !projectKey) return { ok: false, error: 'Open this panel on a Jira work item.' };
   try {
     // A project that has not enabled ChangeProof gets a note, and Jira is not read at all.
-    if (!(await deps.isEnabled(projectKey))) return { ok: true, enabled: false };
+    if (!(await deps.isEnabled(projectKey))) {
+      const canEnable = await canAdministerProject(deps.jira, projectKey).catch(() => false);
+      return { ok: true, enabled: false, canEnable };
+    }
     const [{ policy, source }, record] = await Promise.all([
       deps.getPolicy(projectKey),
       fetchSiteUrl(deps.jira).then((siteUrl) => fetchChangeRecord(deps.jira, issueKey, { siteUrl }))
@@ -53,4 +57,26 @@ export async function loadChangeEvidence(deps: PanelDeps, request: PanelRequest)
     deps.log(`ChangeProof: evaluating ${issueKey} failed`, error instanceof Error ? `${error.name}: ${error.message}` : error);
     return { ok: false, error: describeFailure(error) };
   }
+}
+
+const WHO = 'ChangeProof could not confirm who you are.';
+
+/** The work item's Enable button: project or Jira administrators only, checked as the calling user. */
+export async function enableFromWorkItem(
+  deps: PanelDeps & { setEnabled: ProjectStore['setEnabled'] },
+  request: PanelRequest & { accountId: string | undefined }
+): Promise<PanelResponse> {
+  const { projectKey, accountId } = request;
+  if (!request.issueKey || !projectKey) return { ok: false, error: 'Open this panel on a Jira work item.' };
+  if (!accountId) return { ok: false, error: WHO };
+  try {
+    const [me, admin] = await Promise.all([fetchCurrentUser(deps.jira), canAdministerProject(deps.jira, projectKey)]);
+    if (me.accountId !== accountId) return { ok: false, error: WHO };
+    if (!admin) return { ok: false, error: NOT_ADMIN_ENABLE };
+    await deps.setEnabled(projectKey, true, { by: me, at: deps.now() });
+  } catch (error) {
+    deps.log(`ChangeProof: enabling ${projectKey} failed`, error instanceof Error ? `${error.name}: ${error.message}` : error);
+    return { ok: false, error: describeFailure(error) };
+  }
+  return loadChangeEvidence(deps, request);
 }

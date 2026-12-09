@@ -42,7 +42,7 @@ import { createLatestGuard } from '../shared/latest';
 import { emptyReleaseHint, NO_VERSIONS_HINT } from '../shared/onboarding';
 import type { DriftView, ExportView, ReleaseDefs, ReleaseView } from '../shared/release-contract';
 import type { SealMeta } from '../storage/seal-store';
-import { ENABLE_HOW, formatLocal, StatusLozenge, STATUS_STYLE, VerdictLozenge } from './components/controls';
+import { ENABLE_HOW, formatLocal, NextStep, StatusLozenge, STATUS_STYLE, VerdictLozenge } from './components/controls';
 
 const invoke = makeInvoke<ReleaseDefs>();
 
@@ -190,6 +190,7 @@ const Gaps = ({ changes }: { changes: readonly ChangeEvaluation[] }) => {
                         {finding}
                       </Text>
                     ))}
+                    {control.nextStep && <NextStep text={control.nextStep} />}
                   </Stack>
                 </ListItem>
               ))}

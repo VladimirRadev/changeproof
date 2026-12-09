@@ -131,7 +131,8 @@ function gapOf(control: ControlResult) {
     status: control.status,
     ...evidenceOf(control),
     ...(control.userText?.length ? { untrustedText: quotedOf(control) } : {}),
-    links: control.links.map((l) => l.url)
+    links: control.links.map((l) => l.url),
+    ...(control.nextStep ? { nextStep: control.nextStep } : {})
   };
 }
 
@@ -224,6 +225,7 @@ export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) 
           title: c.title,
           status: c.status,
           ...evidenceOf(c),
+          ...(c.nextStep ? { nextStep: c.nextStep } : {}),
           untrustedText: { ...untrustedSummary(change.summary), ...quotedOf(c) }
         }))
     );

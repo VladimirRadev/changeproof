@@ -44,7 +44,7 @@ const Verdict = ({
 };
 
 const App = () => {
-  const { response, loading, load, timeZone } = useChangeEvidence();
+  const { response, loading, load, enable, timeZone } = useChangeEvidence();
 
   if (!response || (loading && !response.ok)) {
     return (
@@ -54,7 +54,7 @@ const App = () => {
       </Inline>
     );
   }
-  if (response.ok && !response.enabled) return <NotEnabledNote />;
+  if (response.ok && !response.enabled) return <NotEnabledNote onEnable={response.canEnable ? enable : undefined} busy={loading} />;
   if (!response.ok) {
     return (
       <SectionMessage appearance="error" title="ChangeProof could not check this work item">

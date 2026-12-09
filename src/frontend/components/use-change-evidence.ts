@@ -20,9 +20,17 @@ export function useChangeEvidence() {
       .finally(() => setLoading(false));
   }, [context]);
 
+  const enable = useCallback(() => {
+    setLoading(true);
+    invoke('enableProject')
+      .then(setResponse)
+      .catch(() => setResponse({ ok: false, error: 'ChangeProof could not reach its backend. Try again.' }))
+      .finally(() => setLoading(false));
+  }, []);
+
   useEffect(() => {
     load();
   }, [load]);
 
-  return { response, loading, load, timeZone: context?.timezone as string | undefined };
+  return { response, loading, load, enable, timeZone: context?.timezone as string | undefined };
 }
