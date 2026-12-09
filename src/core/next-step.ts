@@ -17,7 +17,7 @@ function approveHow(policy: Policy): string {
 }
 
 function riskHow(policy: Policy): string {
-  const page = `add a web link to its Confluence page${policy.riskSpaceKey ? ` in space ${policy.riskSpaceKey}` : ''}`;
+  const page = `Add a web link to the Confluence risk assessment${policy.riskSpaceKey ? ` in space ${policy.riskSpaceKey}` : ''}`;
   const type = first(policy.riskIssueTypes);
   return type ? `${page}, or link a "${type}" work item` : page;
 }
@@ -28,21 +28,20 @@ export function nextStep(control: ControlResult, policy: Policy): string | null 
   if (status === 'FAIL') {
     switch (id) {
       case 'C1':
-        return `Ask someone who did not implement the change to approve it: ${approveHow(policy)}.`;
       case 'C2':
-        return `Ask an independent person (not the assignee or whoever started the work) to approve it: ${approveHow(policy)}. The earlier approval stays in the history.`;
+        return `Ask someone who did not work on the change to approve it: ${approveHow(policy)}.`;
       case 'C3':
-        return 'The approval came after the change shipped and history cannot be rewritten: document the exception for the auditor, and approve before release next time.';
+        return 'It shipped before it was approved, and history cannot be rewritten: document the exception for the auditor.';
       case 'C4':
         return policy.reworkRevokesApproval
-          ? `Move it back to "${first(policy.implementationStatuses) || 'In Progress'}" and have it approved again, so the approval covers the edited version.`
+          ? `Move it back to "${first(policy.implementationStatuses) || 'In Progress'}" and approve it again, so the approval covers the final version.`
           : 'Document for the auditor why it was edited after sign-off.';
       case 'C5':
-        return `Link the risk assessment: ${riskHow(policy)}.`;
+        return `${riskHow(policy)}.`;
       case 'C6':
-        return `Link a test work item and complete it, or attach the test report (a file name containing "${policy.testKeyword}").`;
+        return `Link a test work item and complete it, or attach the test report (file name with "${policy.testKeyword}").`;
       case 'C7':
-        return 'Get an independent review now, and document for the auditor why the emergency follow-up came late.';
+        return 'Get an independent review now, and document why the emergency follow-up came late.';
     }
   }
   if (status === 'WARN') {

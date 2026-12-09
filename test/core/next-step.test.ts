@@ -35,20 +35,20 @@ describe('nextStep', () => {
       emergencyFollowUpDays: 1
     });
     expect(step('C1', 'FAIL', policy)).toBe(
-      'Ask someone who did not implement the change to approve it: move it to "Signed off" or comment "OK to ship".'
+      'Ask someone who did not work on the change to approve it: move it to "Signed off" or comment "OK to ship".'
     );
     expect(step('C4', 'FAIL', policy)).toContain('Move it back to "Building"');
     expect(step('C5', 'FAIL', policy)).toBe(
-      'Link the risk assessment: add a web link to its Confluence page in space RISK, or link a "Risk Review" work item.'
+      'Add a web link to the Confluence risk assessment in space RISK, or link a "Risk Review" work item.'
     );
-    expect(step('C6', 'FAIL', policy)).toContain('a file name containing "qa"');
+    expect(step('C6', 'FAIL', policy)).toContain('(file name with "qa")');
     expect(step('C7', 'WARN', policy)).toBe('Ask an independent person to approve it within 1 day after Done.');
   });
 
   it('copes with empty name lists', () => {
     const policy = resolvePolicy({ approvalStatuses: [], approvalCommentPrefixes: [' '], approvalCommentKeywords: ['/approve'], riskIssueTypes: [] });
     expect(step('C1', 'FAIL', policy)).toContain('comment "/approve"');
-    expect(step('C5', 'FAIL', policy)).toBe('Link the risk assessment: add a web link to its Confluence page.');
+    expect(step('C5', 'FAIL', policy)).toBe('Add a web link to the Confluence risk assessment.');
     const none = resolvePolicy({ approvalStatuses: [], approvalCommentPrefixes: [], approvalCommentKeywords: [] });
     expect(step('C1', 'FAIL', none)).toContain('record an approval');
   });
@@ -70,7 +70,7 @@ describe('evaluateChange with next steps', () => {
     const evaluation = evaluateChange(editedAfterApproval(), DEFAULT_POLICY, { asOf: AS_OF });
     const c4 = evaluation.controls.find((c) => c.id === 'C4')!;
     expect(c4.status).toBe('FAIL');
-    expect(c4.nextStep).toBe('Move it back to "In Progress" and have it approved again, so the approval covers the edited version.');
+    expect(c4.nextStep).toBe('Move it back to "In Progress" and approve it again, so the approval covers the final version.');
     expect(evaluation.controls.filter((c) => c.nextStep).map((c) => c.id)).toEqual(['C4']);
   });
 
