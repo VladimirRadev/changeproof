@@ -56,6 +56,8 @@ describe('labels added after the approval of record (finding 6)', () => {
       status: 'WARN',
       evidence: 'Label "emergency-change" added after Done on 2026-11-25 10:00 UTC by Alice Author, so this change is checked as a normal change (C3).'
     });
+    // Approving within the follow-up window would not clear this warning, so no step suggests it.
+    expect(control(e, 'C7').nextStep).toBeUndefined();
   });
 
   it('an emergency label set at creation or before the approval still counts', () => {
@@ -72,6 +74,7 @@ describe('labels added after the approval of record (finding 6)', () => {
       status: 'WARN',
       evidence: 'Label "tested" added after approval on 2026-11-07 10:00 UTC by Carol Coder, so it is no test evidence.'
     });
+    expect(control(evaluate(r), 'C6').nextStep).toMatch(/^Link a test work item and complete it/);
     const withReport = { ...r, attachments: [attachment('unit-tests.xml')] };
     expect(control(evaluate(withReport), 'C6').status).toBe('PASS');
     const withTest = { ...r, issueLinks: [issueLink('Test', 'is tested by', 'PAY-90', 'Test', 'Done')] };
@@ -85,6 +88,7 @@ describe('labels added after the approval of record (finding 6)', () => {
       status: 'WARN',
       evidence: 'Label "standard-change" added after approval on 2026-11-07 10:00 UTC by Carol Coder, so it does not waive the risk assessment.'
     });
+    expect(control(evaluate(r), 'C5').nextStep).toMatch(/^Add a web link to the Confluence risk assessment/);
     const assessed = { ...r, remoteLinks: auditReadyRecord().remoteLinks };
     expect(control(evaluate(assessed), 'C5').status).toBe('PASS');
   });

@@ -24,7 +24,8 @@ function riskHow(policy: Policy): string {
 
 /** The next step for a FAIL or WARN control, or null when there is nothing to do. */
 export function nextStep(control: ControlResult, policy: Policy): string | null {
-  const { id, status } = control;
+  const { id } = control;
+  const status = control.withoutLabel ?? control.status;
   if (status === 'FAIL') {
     switch (id) {
       case 'C1':

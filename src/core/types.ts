@@ -154,7 +154,13 @@ export interface ControlResult {
    */
   redacted?: { evidence: string; findings: string[] };
   /** The user-typed text quoted in `evidence` / `findings`, for the actions' untrustedText fields. */
-  userText?: string[];  /** What a person can do about a FAIL or WARN (core/next-step.ts); never part of a sealed pack. */
+  userText?: string[];
+  /**
+   * The status this control has without a label that was added too late (core/labels.ts), so the
+   * next step addresses the real gap; never part of a sealed pack.
+   */
+  withoutLabel?: ControlStatus;
+  /** What a person can do about a FAIL or WARN (core/next-step.ts); never part of a sealed pack. */
   nextStep?: string;
 }
 

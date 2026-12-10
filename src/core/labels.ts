@@ -48,5 +48,6 @@ export function withoutLateLabel(id: ControlId, late: LateLabel, consequence: st
   const evidence = lateLabelSentence(late, consequence);
   const result = controlResult(id, 'WARN', evidence, [`Without the label: ${without.evidence}`, ...without.findings], without.links);
   const redacted = without.redacted ?? without;
-  return withRedaction(result, { evidence, findings: [`Without the label: ${redacted.evidence}`, ...redacted.findings] }, without.userText ?? []);
+  const warned = withRedaction(result, { evidence, findings: [`Without the label: ${redacted.evidence}`, ...redacted.findings] }, without.userText ?? []);
+  return { ...warned, withoutLabel: without.status };
 }

@@ -19,7 +19,8 @@ export const checkEmergencyFollowUp: ControlCheck = (context) => {
     return controlResult('C7', 'NA', `Not an emergency change (no label "${policy.emergencyLabel}").`);
   }
   if (emergency !== 'counts') {
-    return controlResult('C7', 'WARN', lateLabelSentence(emergency, 'this change is checked as a normal change (C3)', 'Done'));
+    // Without the late label it is not an emergency, so C7 has nothing left to fix.
+    return { ...controlResult('C7', 'WARN', lateLabelSentence(emergency, 'this change is checked as a normal change (C3)', 'Done')), withoutLabel: 'NA' };
   }
   const limit = pluralDays(policy.emergencyFollowUpDays);
   const approval = approvals.effective;

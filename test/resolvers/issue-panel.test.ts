@@ -161,7 +161,7 @@ describe('enableFromWorkItem', () => {
     const d = enableDeps({ jira: { ...admin, getMyself: async () => { throw new JiraApiError(429, 'myself', ''); } } });
     expect(await enableFromWorkItem(d, { ...request, accountId: 'me' })).toEqual({
       ok: false,
-      error: 'Jira is rate-limiting requests right now. Try Refresh in a minute.'
+      error: 'Jira is rate-limiting requests right now. Try again in a minute.'
     });
   });
 });

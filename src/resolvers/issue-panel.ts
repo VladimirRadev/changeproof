@@ -11,6 +11,7 @@ import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_ENABLE 
 import type { PanelResponse } from '../shared/panel-contract';
 import type { PolicyReader } from '../storage/policy-store';
 import type { ProjectStore } from '../storage/project-store';
+import { describeError } from './errors';
 
 export interface PanelDeps {
   jira: JiraApi & JiraProjectApi;
@@ -42,7 +43,7 @@ export async function loadChangeEvidence(deps: PanelDeps, request: PanelRequest)
   const { issueKey, projectKey } = request;
   if (!issueKey || !projectKey) return { ok: false, error: 'Open this panel on a Jira work item.' };
   try {
-    // A project that has not enabled ChangeProof gets a note, and Jira is not read at all.
+    // A project that has not enabled ChangeProof evaluates nothing; Jira is asked only whether the viewer may enable it.
     if (!(await deps.isEnabled(projectKey))) {
       const canEnable = await canAdministerProject(deps.jira, projectKey).catch(() => false);
       return { ok: true, enabled: false, canEnable };
@@ -76,7 +77,7 @@ export async function enableFromWorkItem(
     await deps.setEnabled(projectKey, true, { by: me, at: deps.now() });
   } catch (error) {
     deps.log(`ChangeProof: enabling ${projectKey} failed`, error instanceof Error ? `${error.name}: ${error.message}` : error);
-    return { ok: false, error: describeFailure(error) };
+    return { ok: false, error: describeError(error) };
   }
   return loadChangeEvidence(deps, request);
 }

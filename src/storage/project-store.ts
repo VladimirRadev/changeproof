@@ -1,7 +1,7 @@
 /**
  * Per-project switch "Enable ChangeProof" in Forge KVS. A project starts switched off:
- * until a project administrator enables it, the work item badge shows a short note and
- * evaluates nothing. Keys: `project:<PROJECT>`.
+ * until a project administrator enables it, the work item badge shows a short note (with an
+ * Enable button for administrators) and evaluates nothing. Keys: `project:<PROJECT>`.
  */
 import { checkProjectKey, type KeyValueStore } from './kv';
 
