@@ -2,6 +2,14 @@
 
 **Audit-ready change evidence for regulated software teams, rebuilt from the Jira history you already have.**
 
+[![Tests](https://github.com/VladimirRadev/changeproof/actions/workflows/test.yml/badge.svg)](https://github.com/VladimirRadev/changeproof/actions/workflows/test.yml)
+![Runs on Atlassian](https://img.shields.io/badge/Runs%20on%20Atlassian-Forge-0052CC)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+[Demo video](VIDEO_URL) · [Devpost](https://devpost.com/software/changeproof-dnlfya) · Codegeist 2026
+
+![The Release evidence page: audit-ready share, segregation-of-duties violations and one verdict per change](docs/images/release-page.png)
+
 ChangeProof is an Atlassian Forge app for Jira. Banks, payment companies, insurers and other regulated teams must
 show auditors that every production change was approved by someone other than its author, approved before it
 shipped, tested, risk-assessed and not edited after sign-off. Today that proof is collected by hand from Jira
@@ -14,6 +22,22 @@ and later shows any drift since sealing. A Rovo agent answers the same questions
 
 No process change: no new workflow, no new fields. Everything runs on Atlassian.
 
+| | |
+|---|---|
+| ![Work item verdict with the next step](docs/images/work-item.png) | ![Gaps to close, each with its next step](docs/images/gaps.png) |
+| Every work item shows its verdict, and each failing control says what to do next. | The release page lists the gaps to close before the audit. |
+| ![Seal and drift](docs/images/seal-drift.png) | ![Rovo agent answer](docs/images/rovo.png) |
+| Seal a release with a SHA-256 fingerprint; later see exactly what changed. | Ask the Rovo agent in plain language; the same evidence answers. |
+
+### How it differs
+
+- **Audit-log apps** (for example Immutable Ledger, a Codegeist 2025 winner) record events from the day they are
+  installed. ChangeProof reads the history Jira already has, so it judges changes made before it was installed.
+- **Workflow checkers** (for example Compliant Workflows) check how the workflow is configured. ChangeProof checks
+  whether each change was actually approved by someone else, before release, tested, risk-assessed and left unchanged.
+- The result is a verdict per change and per release, with the evidence, a next step for every gap, a sealed pack for
+  the auditor, and the same answers in Rovo and any MCP client.
+
 ## Try it in 3 minutes
 
 Verified on 28 Nov 2026 on a Rovo demo site with a new project and Jira's default workflow (To Do, In Progress,
@@ -21,7 +45,8 @@ Done), approving by comment. You need one other person on the site to assign wor
 
 1. Install ChangeProof on your site (link in the Devpost submission).
 2. Create a space (project): **Spaces → Create space → Scrum**, company-managed, name "Try ChangeProof", key `TRY`.
-3. **Space settings → Apps → ChangeProof**: switch on **Enable ChangeProof for this project** (it is off by default).
+3. Enable ChangeProof for the project (it is off by default): open any work item of `TRY` and press **Enable ChangeProof
+   for this project** in the **Audit evidence** section, or switch it on in **Space settings → Apps → ChangeProof**.
 4. **Space settings → Versions** (or Releases): create version `1.0` with a release date in the future.
 5. Create work item **TRY-1**: assign it to **another person**, Fix versions `1.0`, label `tested`, and put a link to
    any Confluence page of your site in the description (the risk assessment). Do not move it to In Progress yourself.
@@ -87,9 +112,9 @@ paraphrased above, not quoted.
 
 | Where | What |
 |---|---|
-| **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown on every work item of a project where ChangeProof is enabled. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", that expands to all seven controls. In a project where it is not enabled, a short note says so and how to enable it, and nothing is evaluated. |
+| **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown on every work item of a project where ChangeProof is enabled. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", with a **next step** under each failing control (built from the project's own status names and approval phrases), that expands to all seven controls. In a project where it is not enabled, nothing is evaluated: project administrators get an **Enable ChangeProof for this project** button, everyone else a note on who can enable it. |
 | **Work item panel "ChangeProof"** (`jira:issuePanel`) | The full control list with evidence, findings and links. Add it to a work item from the app actions button under the work item title. |
-| **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close. **Seal evidence pack** (project and Jira administrators only), **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals; everyone who can browse the project can view, check drift and export. |
+| **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close, each with its next step. **Seal evidence pack** (project and Jira administrators only), **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals; everyone who can browse the project can view, check drift and export. |
 | **Space settings (project settings) → Apps → ChangeProof** (`jira:projectSettingsPage`) | The switch **Enable ChangeProof for this project** (off by default) and every policy rule with help text and validation. Project administrators and Jira administrators can change them; everyone else sees them read-only. The release page shows a banner with an **Enable ChangeProof** button for administrators while the switch is off. |
 | **Rovo chat → agent "ChangeProof Auditor"** (`rovo:agent`) | Questions in plain language, answered from the same evidence. |
 
@@ -117,8 +142,8 @@ ask with your own project key and version:
 
 Actions: `get-change-evidence` (one work item), `get-release-evidence` (one version), `list-control-gaps` (one version,
 optionally one control) and `seal-evidence-pack` (a CREATE action, so Rovo asks the user to confirm before sealing).
-The actions read Jira as the person chatting and return compact JSON with verdicts, evidence sentences and links, which
-the agent quotes. The seal is recorded under the account from the Forge context, never from chat input, and only a project administrator
+The actions read Jira as the person chatting and return compact JSON with verdicts, evidence sentences, links and a next step for each gap,
+which the agent quotes. The seal is recorded under the account from the Forge context, never from chat input, and only a project administrator
 or Jira administrator (checked with Jira as that user) can seal.
 
 ## Atlassian MCP server: ChangeProof tools for any AI agent
@@ -222,12 +247,28 @@ assessment, an approval after release, and an emergency change without follow-up
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  subgraph Jira["Jira Cloud (your site)"]
+    H[(Work item history:<br/>status changes, comments,<br/>links, attachments, versions)]
+  end
+  subgraph Forge["ChangeProof on Forge (Runs on Atlassian)"]
+    A[Jira adapter<br/>src/jira] --> E[Pure engine<br/>src/core: 7 controls,<br/>next steps, packs, drift]
+    E --> S[(Forge storage:<br/>policies, sealed packs)]
+  end
+  H -- "read as the user" --> A
+  E --> UI[UI Kit: work item,<br/>release page, settings]
+  E --> R[Rovo agent actions]
+  E --> M[Atlassian MCP server tools]
+```
+
 - `src/core`: the pure engine (types, one module per control, `evaluateChange`, `evaluateRelease`, canonical JSON,
   SHA-256, pack diff, exports, policy validation). No Forge imports.
 - `src/jira`: the Jira REST adapter (paged changelog and comments, JQL search by fix version with bounded concurrency).
 - `src/storage`, `src/service`, `src/resolvers`, `src/actions`: Forge storage, release use cases, UI resolvers, Rovo actions.
 - `src/frontend`: UI Kit pages.
-- Tests: `npx vitest run` (301 tests); `src/core` and `src/jira` are covered to 100 % of lines.
+- Tests: `npx vitest run` (399 tests, run on every push by GitHub Actions); `src/core` and `src/jira` are covered to
+  100 % of lines.
 
 ## License
 
