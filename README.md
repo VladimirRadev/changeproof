@@ -6,7 +6,7 @@
 ![Runs on Atlassian](https://img.shields.io/badge/Runs%20on%20Atlassian-Forge-0052CC)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-[Demo video](https://youtu.be/DRJD8c6P7DE) · [Devpost](https://devpost.com/software/changeproof-dnlfya) · Codegeist 2026
+[Demo video](https://youtu.be/BwJS5zGt92Q) · [Devpost](https://devpost.com/software/changeproof-dnlfya) · Codegeist 2026
 
 ![The Release evidence page: audit-ready share, segregation-of-duties violations and one verdict per change](docs/images/release-page.png)
 
