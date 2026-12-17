@@ -5,17 +5,19 @@
  * on HTTP 429 and 503 (see retry.ts).
  */
 import api, { route, type APIResponse } from '@forge/api';
-import { JiraApiError, type JiraApi, type JiraProjectApi } from './api';
+import { JiraApiError, type JiraApi, type JiraProjectApi, type JiraSampleApi } from './api';
 import { withRetry } from './retry';
 import type {
   RawChangelogPage,
   RawCommentPage,
   RawIssue,
+  RawIssueTypeStatuses,
   RawMyPermissions,
   RawRemoteLink,
   RawSearchPage,
   RawServerInfo,
   RawStatus,
+  RawTransition,
   RawUser,
   RawVersion
 } from './raw-types';
@@ -113,6 +115,62 @@ export function createForgeJiraApi(): JiraApi & JiraProjectApi {
         { headers: JSON_HEADERS }
       );
       return readJson<RawMyPermissions>(response, `permissions in ${projectKey}`);
+    }
+  };
+}
+
+/**
+ * The sample-release writes (see JiraSampleApi) as the calling administrator (`user`) or as
+ * the ChangeProof app account (`app`). Nothing else in ChangeProof writes to Jira.
+ */
+export function createForgeSampleApi(as: 'user' | 'app'): JiraSampleApi {
+  const client = as === 'app' ? api.asApp() : api.asUser();
+  const request = (...args: Parameters<typeof client.requestJira>) => withRetry(() => client.requestJira(...args));
+  const send = async (operation: string, path: ReturnType<typeof route>, method: string, body: unknown): Promise<APIResponse> => {
+    const response = await request(path, {
+      method,
+      headers: { ...JSON_HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!response.ok) throw new JiraApiError(response.status, operation, (await response.text().catch(() => '')).slice(0, 300));
+    return response;
+  };
+  const get = async <T>(operation: string, path: ReturnType<typeof route>): Promise<T> =>
+    readJson<T>(await request(path, { headers: JSON_HEADERS }), operation);
+  return {
+    getMyself: () => get<RawUser>('current user', route`/rest/api/3/myself`),
+    getProject: (projectKey) => get<{ id?: string }>(`project ${projectKey}`, route`/rest/api/3/project/${projectKey}`),
+    getProjectStatuses: (projectKey) =>
+      get<RawIssueTypeStatuses[]>(`statuses of ${projectKey}`, route`/rest/api/3/project/${projectKey}/statuses`),
+    async isAssignable(projectKey, accountId) {
+      const users = await get<RawUser[]>(
+        'assignable users',
+        route`/rest/api/3/user/assignable/search?project=${projectKey}&accountId=${accountId}`
+      );
+      return users.some((u) => u.accountId === accountId);
+    },
+    async createVersion(version) {
+      return (await send('create version', route`/rest/api/3/version`, 'POST', version)).json() as Promise<RawVersion>;
+    },
+    async createIssue(fields) {
+      const created = (await (await send('create work item', route`/rest/api/3/issue`, 'POST', { fields })).json()) as { key?: string };
+      if (!created.key) throw new JiraApiError(500, 'create work item', 'Jira returned no key');
+      return created.key;
+    },
+    async getTransitions(key) {
+      return (await get<{ transitions?: RawTransition[] }>(`transitions of ${key}`, route`/rest/api/3/issue/${key}/transitions`)).transitions ?? [];
+    },
+    async transition(key, transitionId) {
+      await send(`move ${key}`, route`/rest/api/3/issue/${key}/transitions`, 'POST', { transition: { id: transitionId } });
+    },
+    async addComment(key, body) {
+      await send(`comment on ${key}`, route`/rest/api/3/issue/${key}/comment`, 'POST', { body });
+    },
+    async assign(key, accountId) {
+      await send(`assign ${key}`, route`/rest/api/3/issue/${key}/assignee`, 'PUT', { accountId });
+    },
+    async editIssue(key, fields) {
+      await send(`edit ${key}`, route`/rest/api/3/issue/${key}`, 'PUT', { fields });
     }
   };
 }

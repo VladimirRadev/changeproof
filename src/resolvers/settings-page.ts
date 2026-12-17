@@ -60,7 +60,7 @@ async function view(deps: SettingsDeps, projectKey: string): Promise<SettingsRes
 }
 
 /** The calling user when Jira confirms the context account id and grants project admin; otherwise a failure. */
-async function editor(deps: SettingsDeps, ctx: SettingsContext, projectKey: string) {
+export async function editor(deps: SettingsDeps, ctx: SettingsContext, projectKey: string) {
   if (!ctx.accountId) return UNKNOWN_CALLER;
   const [me, admin] = await Promise.all([fetchCurrentUser(deps.jira), canAdministerProject(deps.jira, projectKey)]);
   if (me.accountId !== ctx.accountId) return UNKNOWN_CALLER;

@@ -1,6 +1,7 @@
 /**
  * ChangeProof project settings page (UI Kit): edit every rule of the project policy.
- * Lists are typed as comma-separated names. Only project administrators can save.
+ * Lists are typed as comma-separated names. Only project administrators can save, and
+ * only they see "Create sample release".
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import ForgeReconciler, {
@@ -23,10 +24,18 @@ import ForgeReconciler, {
 import { makeInvoke } from '@forge/bridge';
 import type { Policy } from '../core/policy';
 import type { PolicyErrors } from '../core/policy-input';
+import { mapLimit } from '../jira/fetch';
 import type { PolicyForm, SettingsDefs, SettingsView } from '../shared/settings-contract';
 import { formatLocal } from './components/controls';
 
 const invoke = makeInvoke<SettingsDefs>();
+
+/** Sample work items created at the same time; each is one resolver call of a few seconds. */
+const SAMPLE_PARALLEL = 4;
+const SAMPLE_ROLES =
+  "In the sample, the ChangeProof app account plays the engineer (it is assigned the work and moves it through the workflow) and you play the approver (your account writes the approval comments), except in the self-approval cases, where you also do the engineer's part.";
+
+type Notice = { kind: 'information' | 'success' | 'warning' | 'error'; text: string; running?: boolean };
 
 type TextField = Exclude<keyof Policy, 'reworkRevokesApproval'>;
 type FormState = Record<TextField, string> & { reworkRevokesApproval: boolean };
@@ -122,6 +131,7 @@ const App = () => {
   const [errors, setErrors] = useState<PolicyErrors>({});
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sample, setSample] = useState<Notice | null>(null);
 
   const apply = useCallback((next: SettingsView) => {
     setView(next);
@@ -171,6 +181,43 @@ const App = () => {
       })
       .catch(() => setMessage({ kind: 'error', text: 'Changing the switch failed. Try again.' }))
       .finally(() => setSaving(false));
+  };
+
+  const createSample = async () => {
+    setSample({ kind: 'information', text: 'Creating the sample version…', running: true });
+    try {
+      const prepared = await invoke('prepareSampleRelease');
+      if (!prepared.ok) return setSample({ kind: 'error', text: prepared.error });
+      const { versionId, versionName, issueTypeId, total } = prepared;
+      const keys: string[] = [];
+      const failures: string[] = [];
+      await mapLimit([...Array(total).keys()], SAMPLE_PARALLEL, async (index) => {
+        const result = await invoke('createSampleItem', { versionId, issueTypeId, index }).catch(() => ({
+          ok: false as const,
+          error: `Sample work item ${index + 1} got no answer from ChangeProof.`
+        }));
+        if (result.ok) keys.push(result.key);
+        else failures.push(result.error);
+        setSample({ kind: 'information', text: `Creating ${versionName}: ${keys.length + failures.length} of ${total} work items done…`, running: true });
+      });
+      keys.sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]));
+      const list = keys.length > 0 ? ` (${keys.join(', ')})` : '';
+      setSample(
+        failures.length === 0
+          ? {
+              kind: 'success',
+              text: `${versionName} is ready: ${total} work items${list}. Open Release evidence in the project sidebar and pick ${versionName}; each work item also shows its verdict in its Audit evidence panel.`
+            }
+          : {
+              kind: 'warning',
+              text: `${versionName}: ${keys.length} of ${total} work items were created completely${list}. ${failures.join(' ')} Press the button again for a new, complete sample; this one stays as it is.`
+            }
+      );
+      const refreshed = await invoke('getSettings');
+      if (refreshed.ok) setView(refreshed.view);
+    } catch {
+      setSample({ kind: 'error', text: 'ChangeProof could not reach its backend. Reload the page and check the version list before trying again.' });
+    }
   };
 
   const reset = () => {
@@ -230,6 +277,27 @@ const App = () => {
               : ''}
           </Text>
         </Stack>
+        {!readOnly && (
+          <Stack space="space.100">
+            <Heading size="small">Sample release</Heading>
+            <Text>
+              Create sample release adds a version "Sample 2.4" and 12 payments work items to this project and gives them real Jira
+              history through the Jira REST API: assignments, moves through the workflow, approval comments and one edit after
+              approval. ChangeProof then judges them like any other work items, and it is enabled for this project.
+            </Text>
+            <Text>{SAMPLE_ROLES}</Text>
+            <Inline>
+              <Button onClick={createSample} isDisabled={saving || sample?.running === true}>
+                {sample?.running ? 'Creating sample release…' : 'Create sample release'}
+              </Button>
+            </Inline>
+            {sample && (
+              <SectionMessage appearance={sample.kind}>
+                <Text>{sample.text}</Text>
+              </SectionMessage>
+            )}
+          </Stack>
+        )}
         {readOnly && (
           <SectionMessage appearance="information" title="Read only">
             <Text>Only project administrators can change the ChangeProof policy.</Text>

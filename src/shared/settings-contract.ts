@@ -24,9 +24,25 @@ export type SaveSettingsResponse = SettingsResponse | { ok: false; error: string
 /** What the form sends: every field as typed (lists as comma-separated text). */
 export type PolicyForm = Partial<Record<keyof Policy, string | boolean | number | string[]>>;
 
+/** Step 1 of "Create sample release": the new version and what each work item call needs. */
+export type SamplePrepareResponse =
+  | { ok: true; versionId: string; versionName: string; issueTypeId: string; total: number }
+  | { ok: false; error: string };
+
+/** Step 2, once per sample work item: its key, or why it failed (with the key when it was created). */
+export type SampleItemResponse = { ok: true; key: string } | { ok: false; error: string; key?: string };
+
+export interface SampleItemRequest {
+  versionId: string;
+  issueTypeId: string;
+  index: number;
+}
+
 export type SettingsDefs = {
   getSettings: () => SettingsResponse;
   saveSettings: (args: { policy: PolicyForm }) => SaveSettingsResponse;
   resetSettings: () => SettingsResponse;
   setEnabled: (args: { enabled: boolean }) => SettingsResponse;
+  prepareSampleRelease: () => SamplePrepareResponse;
+  createSampleItem: (args: SampleItemRequest) => SampleItemResponse;
 };
