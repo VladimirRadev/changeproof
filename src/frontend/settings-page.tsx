@@ -283,7 +283,7 @@ const App = () => {
             <Text>
               Create sample release adds a version "Sample 2.4" and 12 payments work items to this project and gives them real Jira
               history through the Jira REST API: assignments, moves through the workflow, approval comments and one edit after
-              approval. ChangeProof then judges them like any other work items, and it is enabled for this project.
+              approval. ChangeProof then judges them like any other work items. It also enables ChangeProof for this project.
             </Text>
             <Text>{SAMPLE_ROLES}</Text>
             <Inline>
