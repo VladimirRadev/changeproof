@@ -22,9 +22,10 @@ export const issueAri = (cloudId: string, issueId: string): string => `ari:cloud
 
 const OPERATION = 'changeproof_codeActivity';
 
-// `first` is capped at 25 by the API; a work item with more links is read in part.
+// `first` is capped at 25 by the API; pageInfo tells when more pull requests are linked.
 export const CODE_ACTIVITY_QUERY = `query ${OPERATION}($id: ID!) {
   prs: jiraWorkItemLinkedExternalPullRequests(id: $id, first: 25) {
+    pageInfo { hasNextPage }
     edges { node { ... on ExternalPullRequest {
       displayId title status url
       author { id name }
@@ -81,6 +82,8 @@ function deployment(node: Raw): Deployment {
 
 // Fixed reasons only: a raw graph error message may carry text typed on the code host.
 const TEMPORARY = 'Teamwork Graph is temporarily unavailable.';
+const INCOMPLETE = 'Teamwork Graph returned an incomplete list of pull requests.';
+const MORE = 'Teamwork Graph links more than 25 pull requests; only the first 25 were read.';
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -119,7 +122,18 @@ async function readOnce(request: TwgRequest, cloudId: string | undefined, issueI
       const temporary = errors.some((e) => /temporarily unavailable/i.test(str(obj(e)?.message)));
       return { ok: false, reason: temporary ? TEMPORARY : 'Teamwork Graph answered with an error.' };
     }
-    return { ok: true, pullRequests: nodes(data?.prs).map(pullRequest), deployments: nodes(data?.deps).map(deployment) };
+    const prs = obj(data?.prs);
+    const edges = Array.isArray(prs?.edges) ? (prs.edges as unknown[]) : [];
+    // A failed pull request comes back as a null node with an error; only errors on deployments leave the list whole.
+    const failed =
+      errors.some((e) => (obj(e)?.path as unknown[] | undefined)?.[0] !== 'deps') || edges.some((e) => obj(obj(e)?.node) === null);
+    const more = obj(prs?.pageInfo)?.hasNextPage === true;
+    return {
+      ok: true,
+      pullRequests: nodes(prs).map(pullRequest),
+      deployments: nodes(data?.deps).map(deployment),
+      ...(failed ? { pullRequestsIncomplete: INCOMPLETE } : more ? { pullRequestsIncomplete: MORE } : {})
+    };
   } catch {
     return { ok: false, reason: 'Teamwork Graph could not be read.' };
   }

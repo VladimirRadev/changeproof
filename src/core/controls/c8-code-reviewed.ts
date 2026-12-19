@@ -27,6 +27,7 @@ export function checkCodeReviewed({ record }: ControlContext): ControlResult<'C8
   const code = record.codeActivity;
   if (!code) return controlResult('C8', 'NA', 'Teamwork Graph needs a signed-in user; it was not read here.');
   if (!code.ok) return controlResult('C8', 'NA', `No Teamwork Graph data: ${code.reason}`);
+  if (code.pullRequestsIncomplete) return controlResult('C8', 'NA', `No complete Teamwork Graph data: ${code.pullRequestsIncomplete}`);
 
   const open = code.pullRequests.filter((pr) => pr.status !== 'DECLINED');
   if (open.length === 0) {

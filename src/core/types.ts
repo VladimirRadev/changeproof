@@ -130,7 +130,8 @@ export interface Deployment {
 
 /** What Teamwork Graph links to the work item, or why there is no data. */
 export type CodeActivity =
-  | { ok: true; pullRequests: PullRequest[]; deployments: Deployment[] }
+  /** pullRequestsIncomplete: a fixed reason why the list may miss pull requests (then C8 can never pass). */
+  | { ok: true; pullRequests: PullRequest[]; deployments: Deployment[]; pullRequestsIncomplete?: string }
   | { ok: false; reason: string };
 
 /** Everything ChangeProof needs to know about one work item. */

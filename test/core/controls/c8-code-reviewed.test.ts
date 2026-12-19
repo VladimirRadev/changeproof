@@ -81,6 +81,17 @@ describe('C8 code reviewed by someone else (supplementary)', () => {
     });
   });
 
+  it('N/A, never PASS, when the graph returned an incomplete list of pull requests', () => {
+    const approved = pr({ reviewers: [approvedBy(rev)] });
+    for (const reason of [
+      'Teamwork Graph returned an incomplete list of pull requests.',
+      'Teamwork Graph links more than 25 pull requests; only the first 25 were read.'
+    ]) {
+      const result = withCode({ ok: true, pullRequests: [approved], deployments: [], pullRequestsIncomplete: reason });
+      expect(result).toMatchObject({ status: 'NA', evidence: `No complete Teamwork Graph data: ${reason}` });
+    }
+  });
+
   it('N/A: Teamwork Graph gave no data, with its fixed reason', () => {
     const result = withCode({ ok: false, reason: 'Teamwork Graph answered HTTP 403.' });
     expect(result).toMatchObject({ status: 'NA', evidence: 'No Teamwork Graph data: Teamwork Graph answered HTTP 403.' });

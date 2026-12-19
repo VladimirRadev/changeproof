@@ -67,6 +67,33 @@ describe('readCodeActivity', () => {
     const partial = { data: { prs: data.prs, deps: null }, errors: [{ message: 'deployments failed', path: ['deps'] }] };
     const result = await readCodeActivity(async () => answer(200, partial), CLOUD, '66502');
     expect(result).toMatchObject({ ok: true, pullRequests: [{ number: '#1' }], deployments: [] });
+    expect(result).not.toHaveProperty('pullRequestsIncomplete');
+  });
+
+  it('marks the pull requests incomplete when a pull request failed (error path in prs, or a null node)', async () => {
+    const prs = (body as { data: { prs: { edges: unknown[] } } }).data.prs;
+    const withNull = { ...prs, edges: [...prs.edges, { node: null }] };
+    const incomplete = 'Teamwork Graph returned an incomplete list of pull requests.';
+    for (const answerBody of [
+      { data: { prs: withNull, deps: null }, errors: [{ message: 'x', path: ['prs', 'edges', 1, 'node'] }] },
+      { data: { prs: withNull, deps: null } },
+      { data: { prs, deps: null }, errors: [{ message: 'no path' }] }
+    ]) {
+      const result = await readCodeActivity(async () => answer(200, answerBody), CLOUD, '66502');
+      expect(result).toMatchObject({ ok: true, pullRequests: [{ number: '#1' }], pullRequestsIncomplete: incomplete });
+    }
+  });
+
+  it('asks for pageInfo and marks the pull requests incomplete when more than the first 25 are linked', async () => {
+    const request = vi.fn<TwgRequest>();
+    const prs = (body as { data: { prs: object } }).data.prs;
+    request.mockResolvedValue(answer(200, { data: { prs: { ...prs, pageInfo: { hasNextPage: true } }, deps: null } }));
+    const result = await readCodeActivity(request, CLOUD, '66502');
+    expect(request.mock.calls[0]?.[0]).toMatch(/prs: jiraWorkItemLinkedExternalPullRequests\(id: \$id, first: 25\) \{\s*pageInfo \{ hasNextPage \}/);
+    expect(result).toMatchObject({
+      ok: true,
+      pullRequestsIncomplete: 'Teamwork Graph links more than 25 pull requests; only the first 25 were read.'
+    });
   });
 
   it('turns GraphQL errors, an HTTP error and a thrown call into "no data" with a fixed reason, never the raw message', async () => {

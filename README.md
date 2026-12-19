@@ -121,7 +121,7 @@ item before its first move to Done; added later, C3 judges the change normally a
 | C5 | Risk assessment linked | A web link or description link to a Confluence page of the same site (`https://<your-site>.atlassian.net/wiki/...`, optionally only in one risk space), or a linked work item of type Risk. Links to any other host, and Confluence pages that only mention the work item, do not count. Items labelled `standard-change` are pre-assessed (N/A). |
 | C6 | Test evidence | A Done linked work item whose link type, relation or type starts with "test", the label `tested`, or an attachment named like a test report. |
 | C7 | Emergency change follow-up | Items labelled `emergency-change` may ship first, but a person must approve them within 3 days after the first move to Done. |
-| C8 | Code reviewed by someone else (supplementary, not in the audit-ready verdict) | Read from Atlassian Teamwork Graph (Preview API), as the viewing user. Pass: every pull request linked to the work item (for example through GitHub for Atlassian) that is not declined has a reviewer with approval status APPROVED whose identity differs from the pull request author's. Fail: any such pull request lacks that approval, or its author is unknown. N/A: no linked pull request that is not declined, or no graph data (an API error, or an empty answer, which is also what a scope that is not granted gives), with the reason. The Rovo and MCP tools receive C8 as counts and fixed sentences only, never names, pull request ids or titles typed on the code host. |
+| C8 | Code reviewed by someone else (supplementary, not in the audit-ready verdict) | Read from Atlassian Teamwork Graph (Preview API), as the viewing user. Pass: every pull request linked to the work item (for example through GitHub for Atlassian) that is not declined has a reviewer with approval status APPROVED whose identity differs from the pull request author's. Fail: any such pull request lacks that approval, or its author is unknown. N/A: no linked pull request that is not declined, or no graph data (an API error, or an empty answer, which is also what a scope that is not granted gives), or an incomplete pull request list (an error on a pull request, or more than 25 linked), with the reason. The Rovo and MCP tools receive C8 as counts and fixed sentences only, never names, pull request ids or titles typed on the code host. |
 
 ### Which requirements these controls support
 
@@ -313,7 +313,7 @@ flowchart LR
 - `src/jira`: the Jira REST adapter (paged changelog and comments, JQL search by fix version with bounded concurrency).
 - `src/storage`, `src/service`, `src/resolvers`, `src/actions`: Forge storage, release use cases, UI resolvers, Rovo actions.
 - `src/frontend`: UI Kit pages.
-- Tests: `npx vitest run` (437 tests, run on every push by GitHub Actions); `src/core` and `src/jira` are covered to
+- Tests: `npx vitest run` (440 tests, run on every push by GitHub Actions); `src/core` and `src/jira` are covered to
   100 % of lines.
 
 ## License
