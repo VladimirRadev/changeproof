@@ -2,7 +2,7 @@
  * JiraApi over Forge: every call runs as the viewing user (`api.asUser()`), so Jira
  * applies that user's permissions. Paths are built with `route` so parameters are
  * escaped and `forge lint` can check the scopes of each endpoint. Every call is retried
- * on HTTP 429 and 503 (see retry.ts).
+ * on HTTP 429 and 503 (see retry.ts), except that a sample-release POST is retried on 429 only.
  */
 import api, { route, type APIResponse } from '@forge/api';
 import { JiraApiError, type JiraApi, type JiraProjectApi, type JiraSampleApi } from './api';
@@ -22,15 +22,25 @@ import type {
   RawVersion
 } from './raw-types';
 
-async function readJson<T>(response: APIResponse, operation: string): Promise<T> {
-  if (!response.ok) {
-    const detail = (await response.text().catch(() => '')).slice(0, 300);
-    throw new JiraApiError(response.status, operation, detail);
+/** Jira's errorMessages and errors from the whole body, before any cut; other bodies are cut to 300 characters. */
+async function errorBody(response: APIResponse): Promise<string> {
+  const text = await response.text().catch(() => '');
+  try {
+    const { errorMessages, errors } = JSON.parse(text) as { errorMessages?: unknown; errors?: unknown };
+    if (errorMessages !== undefined || errors !== undefined) return JSON.stringify({ errorMessages, errors });
+  } catch {
+    // Not JSON.
   }
+  return text.slice(0, 300);
+}
+
+async function readJson<T>(response: APIResponse, operation: string): Promise<T> {
+  if (!response.ok) throw new JiraApiError(response.status, operation, await errorBody(response));
   return (await response.json()) as T;
 }
 
 const JSON_HEADERS = { Accept: 'application/json' };
+const POST_RETRY_STATUSES: ReadonlySet<number> = new Set([429]);
 
 /** Ids only, as many per page as Jira allows for an id-only search. */
 const COUNT_PAGE_SIZE = 1000;
@@ -125,14 +135,16 @@ export function createForgeJiraApi(): JiraApi & JiraProjectApi {
  */
 export function createForgeSampleApi(as: 'user' | 'app'): JiraSampleApi {
   const client = as === 'app' ? api.asApp() : api.asUser();
-  const request = (...args: Parameters<typeof client.requestJira>) => withRetry(() => client.requestJira(...args));
+  const request = (...args: Parameters<typeof client.requestJira>) =>
+    // A 503 can come after Jira saved a POST, and a second POST would create a second item: POST retries only 429.
+    withRetry(() => client.requestJira(...args), args[1]?.method === 'POST' ? { retryOn: POST_RETRY_STATUSES } : {});
   const send = async (operation: string, path: ReturnType<typeof route>, method: string, body: unknown): Promise<APIResponse> => {
     const response = await request(path, {
       method,
       headers: { ...JSON_HEADERS, 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    if (!response.ok) throw new JiraApiError(response.status, operation, (await response.text().catch(() => '')).slice(0, 300));
+    if (!response.ok) throw new JiraApiError(response.status, operation, await errorBody(response));
     return response;
   };
   const get = async <T>(operation: string, path: ReturnType<typeof route>): Promise<T> =>
@@ -149,6 +161,11 @@ export function createForgeSampleApi(as: 'user' | 'app'): JiraSampleApi {
       );
       return users.some((u) => u.accountId === accountId);
     },
+    getMyPermissions: (projectKey, permissions) =>
+      get<RawMyPermissions>(
+        `permissions in ${projectKey}`,
+        route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${permissions.join(',')}`
+      ),
     async createVersion(version) {
       return (await send('create version', route`/rest/api/3/version`, 'POST', version)).json() as Promise<RawVersion>;
     },
