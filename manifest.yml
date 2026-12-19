@@ -159,7 +159,7 @@ modules:
       actionVerb: GET
       description: >
         Returns the ChangeProof audit verdict of one Jira work item: whether it is audit-ready, who approved it and
-        when, and every failing or warning control (C1 to C7) with its evidence sentence, findings and links.
+        when, and every failing or warning control (C1 to C8) with its evidence sentence, findings and links.
       inputs:
         issueKey:
           title: Work item key
@@ -206,13 +206,13 @@ modules:
           title: Control
           type: string
           required: false
-          description: Optional control id C1 to C7 or a plain name such as segregation of duties. Empty means all controls.
+          description: Optional control id C1 to C8 or a plain name such as segregation of duties. Empty means all controls.
     - key: explain-control
       name: Explain a control
       function: explain-control-fn
       actionVerb: GET
       description: >
-        Explains one ChangeProof control (C1 to C7) for one Jira work item, whether it passes or fails: its status,
+        Explains one ChangeProof control (C1 to C8) for one Jira work item, whether it passes or fails: its status,
         evidence sentence, findings and links, plus the work item's overall audit verdict.
       inputs:
         issueKey:
@@ -224,7 +224,7 @@ modules:
           title: Control
           type: string
           required: true
-          description: One control id C1 to C7 or a plain name such as segregation of duties, edited after approval, risk or tests.
+          description: One control id C1 to C8 or a plain name such as segregation of duties, edited after approval, risk, tests or code review.
     - key: get-sealed-pack
       name: Get sealed evidence pack
       function: get-sealed-pack-fn

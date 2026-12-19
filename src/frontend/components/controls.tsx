@@ -3,7 +3,7 @@
  * release page: status lozenges, one row per control, and local time formatting.
  */
 import React from 'react';
-import { Button, Inline, Link, List, ListItem, Lozenge, Stack, Text } from '@forge/react';
+import { Box, Button, Inline, Link, List, ListItem, Lozenge, Stack, Text, xcss } from '@forge/react';
 import type { ChangeEvaluation, CodeActivity, ControlResult, ControlStatus } from '../../core/types';
 
 export type LozengeAppearance = 'success' | 'removed' | 'moved' | 'default';
@@ -61,11 +61,16 @@ export const VerdictLozenge = ({ ready }: { ready: boolean }) => (
   </Lozenge>
 );
 
+// A title that wraps in the narrow side column must not shrink the lozenge to "F...".
+const lozengeBox = xcss({ minWidth: 'fit-content' });
+
 export const ControlRow = ({ control }: { control: ControlResult }) => (
   // The lozenge sits on the short title line so long evidence text can never squeeze it.
   <Stack space="space.050">
     <Inline space="space.100" alignBlock="center">
-      <StatusLozenge status={control.status} />
+      <Box xcss={lozengeBox}>
+        <StatusLozenge status={control.status} />
+      </Box>
       <Text weight="bold">
         {control.id} {control.title}
       </Text>
