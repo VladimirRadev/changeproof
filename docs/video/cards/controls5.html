@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Controls card</title>
+<link rel="stylesheet" href="cards.css">
+<style>
+  .head { text-align: center; margin-bottom: 44px; }
+  .head h2 { margin-top: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 390px); gap: 22px; justify-content: center; }
+  .grid .row2 { grid-column: span 1; }
+  .t { padding: 26px 28px 28px; min-height: 228px; }
+  .t .id { display: inline-block; font-weight: 800; font-size: 22px; color: var(--blue); background: var(--blue-soft); border-radius: 8px; padding: 4px 12px; }
+  .t b { display: block; font-size: 29px; font-weight: 700; margin: 16px 0 10px; line-height: 1.2; }
+  .t span { display: block; font-size: 22px; line-height: 1.4; color: var(--ink-2); }
+  .t.no { background: var(--surface); border-style: dashed; box-shadow: none; display: flex; flex-direction: column; justify-content: center; }
+  .t.no b { font-size: 30px; margin: 0 0 12px; }
+  .legend { margin-top: 36px; display: flex; align-items: center; gap: 14px; font-size: 25px; color: var(--ink-2); justify-content: center; }
+  .legend .sep { width: 18px; }
+  .t.supp { background: var(--surface); border-style: dashed; box-shadow: none; }
+  .t.supp .tag { display: inline-block; margin-left: 10px; font-weight: 700; font-size: 18px; color: var(--ink-2); background: var(--surface-2); border-radius: 8px; padding: 5px 10px; }
+  .fw { margin-top: 18px; text-align: center; font-size: 25px; font-weight: 700; color: var(--ink); }
+</style></head>
+<body class="light">
+  <div class="stage">
+    <div class="head"><div class="kicker">7 controls decide the verdict</div><h2>Rebuilt from each work item's own history</h2></div>
+    <div class="grid">
+      <div class="panel t" data-s="1"><span class="id">C1</span><b>Approval recorded</b><span>Moved to Approved by a person, or an approval comment</span></div>
+      <div class="panel t" data-s="1"><span class="id">C2</span><b>Independent approver</b><span>Approver is neither the assignee nor the implementer</span></div>
+      <div class="panel t" data-s="1"><span class="id">C3</span><b>Approved before release</b><span>Approval no later than the release date</span></div>
+      <div class="panel t" data-s="1"><span class="id">C4</span><b>No change after approval</b><span>Summary, description and fix version not edited after approval</span></div>
+      <div class="panel t" data-s="2"><span class="id">C5</span><b>Risk assessment linked</b><span>A Confluence risk page or a linked Risk work item</span></div>
+      <div class="panel t" data-s="2"><span class="id">C6</span><b>Test evidence</b><span>A done linked test, the tested label or a test report</span></div>
+      <div class="panel t" data-s="2"><span class="id">C7</span><b>Emergency change follow-up</b><span>Emergency fixes approved within 3 days after Done</span></div>
+      <div class="panel t supp" data-s="4"><span class="id">C8</span><span class="tag">Supplementary</span><b>Code reviewed by someone else</b><span>From the Teamwork Graph. Shown, but not part of the verdict</span></div>
+    </div>
+    <div class="legend" data-s="1"><span class="loz pass">Pass</span><span class="loz fail">Fail</span><span class="loz warn">Warn</span><span class="loz na">N/A</span><span class="sep"></span>each with evidence: who, when, and a link</div>
+    <div class="fw" data-s="3">Mapped to DORA · ISO 27001 · PCI DSS · SOX</div>
+  </div>
+  <script src="steps.js"></script>
+</body></html>
