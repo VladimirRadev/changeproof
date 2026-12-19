@@ -9,7 +9,8 @@ export const CONTROL_TITLES: Readonly<Record<ControlId, string>> = Object.freeze
   C4: 'No change after approval',
   C5: 'Risk assessment linked',
   C6: 'Test evidence',
-  C7: 'Emergency change follow-up'
+  C7: 'Emergency change follow-up',
+  C8: 'Code reviewed by someone else'
 });
 
 export function controlResult(

@@ -57,7 +57,7 @@ const MAX_COMMENT = 200;
 const untrustedSummary = (summary: string) => ({ summary: cap(summary, MAX_SUMMARY) });
 const verdictText = (ready: boolean): string => (ready ? 'Audit-ready' : 'Not audit-ready');
 const NO_ISSUE_KEY = 'Give a Jira work item key such as PAY-12.';
-const ONE_CONTROL = 'Give one control, C1 to C7 or a name such as segregation of duties.';
+const ONE_CONTROL = 'Give one control, C1 to C8 or a name such as segregation of duties.';
 const issueKeyOf = (payload: ActionPayload): string => (text(payload.issueKey) || text(payload.context?.jira?.issueKey)).toUpperCase();
 
 /** Release counts in the shape every release action returns (a release evaluation fits too). */
@@ -72,6 +72,7 @@ const summaryOf = (s: PackSummary) => ({
 
 /** Control words people use, checked in this order (C1 last: many phrases mention approval). */
 const CONTROL_WORDS: readonly [ControlId, RegExp][] = [
+  ['C8', /code review|pull request|\bprs?\b|merge request/],
   ['C2', /segregation|\bsod\b|independ|self|\bown\b|author|same person/],
   ['C3', /before release|after release|late approv|approved late|release date|release timing/],
   ['C4', /edit|changed after|modified|after approval|after sign/],
@@ -85,7 +86,7 @@ const CONTROL_WORDS: readonly [ControlId, RegExp][] = [
 export function parseControl(value: unknown): ControlId | null {
   const raw = text(value).toLowerCase();
   if (raw === '' || raw === 'all' || raw === 'any') return null;
-  const id = /^c?([1-7])$/.exec(raw);
+  const id = /^c?([1-8])$/.exec(raw);
   if (id) return `C${id[1]}` as ControlId;
   const hit = CONTROL_WORDS.find(([, words]) => words.test(raw));
   if (hit) return hit[0];
@@ -239,7 +240,7 @@ export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) 
   });
 }
 
-/** One control (C1 to C7) of one work item, whatever its status, with its evidence, findings and links. */
+/** One control (C1 to C8) of one work item, whatever its status, with its evidence, findings and links. */
 export async function explainControl(deps: ActionDeps, payload: ActionPayload) {
   const issueKey = issueKeyOf(payload);
   if (!ISSUE_KEY.test(issueKey)) return { error: NO_ISSUE_KEY };

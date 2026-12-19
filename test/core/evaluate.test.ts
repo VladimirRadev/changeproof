@@ -9,7 +9,7 @@ describe('evaluateChange', () => {
     const evaluation = evaluateChange(auditReadyRecord(), DEFAULT_POLICY, { asOf: AS_OF });
     expect(evaluation.verdict).toBe('AUDIT_READY');
     expect(evaluation.controls.map((c) => c.id)).toEqual([...CONTROL_IDS]);
-    expect(evaluation.controls.map((c) => c.status)).toEqual(['PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'NA']);
+    expect(evaluation.controls.map((c) => c.status)).toEqual(['PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'NA', 'NA']);
     expect(evaluation).toMatchObject({
       issueKey: 'PAY-1',
       summary: 'Add rate limit to card authorisation API',

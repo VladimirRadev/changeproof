@@ -49,6 +49,9 @@ describe('parseControl', () => {
     expect(parseControl('missing tests')).toBe('C6');
     expect(parseControl('emergency')).toBe('C7');
     expect(parseControl('missing approval')).toBe('C1');
+    expect(parseControl('8')).toBe('C8');
+    expect(parseControl('code review')).toBe('C8');
+    expect(parseControl('pull request reviewed by someone else')).toBe('C8');
   });
 
   it('treats an empty value as "all controls" and rejects unknown names', () => {
@@ -80,7 +83,7 @@ describe('get-change-evidence', () => {
       links: expect.any(Array),
       nextStep: expect.stringMatching(/\.$/)
     });
-    expect([...result.passing, ...result.notApplicable, ...result.failing.map((f) => f.control)]).toHaveLength(7);
+    expect([...result.passing, ...result.notApplicable, ...result.failing.map((f) => f.control)]).toHaveLength(8);
   });
 
   it('uses the work item open in Jira when no key is given', async () => {
@@ -311,7 +314,7 @@ describe('explain-control', () => {
     const { deps } = setup();
     const change = await getChangeEvidence(deps, { issueKey: 'CPT-1' });
     if ('error' in change) throw new Error(change.error);
-    for (const id of ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']) {
+    for (const id of ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8']) {
       const result = await explainControl(deps, { issueKey: 'cpt-1', control: id });
       if ('error' in result) throw new Error(result.error);
       expect(result).toMatchObject({
@@ -346,10 +349,10 @@ describe('explain-control', () => {
     const { deps } = setup();
     expect(await explainControl(deps, { control: 'C2' })).toEqual({ error: 'Give a Jira work item key such as PAY-12.' });
     expect(await explainControl(deps, { issueKey: 'CPT-1' })).toEqual({
-      error: 'Give one control, C1 to C7 or a name such as segregation of duties.'
+      error: 'Give one control, C1 to C8 or a name such as segregation of duties.'
     });
     expect(await explainControl(deps, { issueKey: 'CPT-1', control: 'all' })).toEqual({
-      error: 'Give one control, C1 to C7 or a name such as segregation of duties.'
+      error: 'Give one control, C1 to C8 or a name such as segregation of duties.'
     });
     expect(await explainControl(deps, { issueKey: 'CPT-1', control: 'speed' })).toEqual({
       error: expect.stringContaining('Unknown control "speed"')

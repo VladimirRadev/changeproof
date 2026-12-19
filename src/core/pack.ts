@@ -228,11 +228,27 @@ function comparable(entry: PackEntry): Record<string, unknown> {
   };
 }
 
+/**
+ * The current pack without the controls the sealed one does not have (added to ChangeProof
+ * after sealing, such as C8), so an older seal does not drift only because ChangeProof grew.
+ */
+function sealedControlsOnly(sealed: PackSnapshot, current: PackSnapshot): PackSnapshot {
+  const known = new Set(Object.keys(sealed.summary.perControl));
+  if (Object.keys(current.summary.perControl).every((id) => known.has(id))) return current;
+  const perControl = Object.fromEntries(Object.entries(current.summary.perControl).filter(([id]) => known.has(id)));
+  return {
+    ...current,
+    summary: { ...current.summary, perControl: perControl as PackSummary['perControl'] },
+    changes: current.changes.map((c) => ({ ...c, controls: c.controls.filter((control) => known.has(control.id)) }))
+  };
+}
+
 /** What changed between a sealed pack and a fresh one. */
-export function diffPacks(sealed: PackSnapshot, current: PackSnapshot): PackDiff {
-  if (sealed.schema !== PACK_SCHEMA || current.schema !== PACK_SCHEMA) {
-    throw new Error(`Cannot compare evidence packs of schema ${sealed.schema} and ${current.schema}`);
+export function diffPacks(sealed: PackSnapshot, fresh: PackSnapshot): PackDiff {
+  if (sealed.schema !== PACK_SCHEMA || fresh.schema !== PACK_SCHEMA) {
+    throw new Error(`Cannot compare evidence packs of schema ${sealed.schema} and ${fresh.schema}`);
   }
+  const current = sealedControlsOnly(sealed, fresh);
   const before = new Map(sealed.changes.map((e) => [e.key, e]));
   const after = new Map(current.changes.map((e) => [e.key, e]));
 

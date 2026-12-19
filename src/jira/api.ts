@@ -3,6 +3,7 @@
  * implementation lives in `forge-client.ts`; tests use an in-memory one backed by
  * recorded responses.
  */
+import type { CodeActivity } from '../core/types';
 import type {
   RawChangelogPage,
   RawCommentPage,
@@ -40,6 +41,11 @@ export interface JiraApi {
   getStatuses(): Promise<RawStatus[]>;
   /** `POST /rest/api/3/search/jql` (enhanced JQL search, token paging) */
   searchJql(request: SearchRequest): Promise<RawSearchPage>;
+  /**
+   * Teamwork Graph (`/graphql/twg`): pull requests and deployments linked to the work item with
+   * this numeric id. Never throws. Absent where no signed-in user can call the graph.
+   */
+  getCodeActivity?(issueId: string): Promise<CodeActivity>;
 }
 
 /** Project-level and identity calls used by the release page, the settings page and the Rovo actions. */

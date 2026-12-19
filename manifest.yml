@@ -47,7 +47,7 @@ modules:
         versions. It never guesses, and neither do you.
 
 
-        The seven controls, and the change-management requirements they support (DORA Article 9(4)(e), ISO/IEC
+        The eight controls, and the change-management requirements they support (DORA Article 9(4)(e), ISO/IEC
         27001:2022 Annex A control 8.32, PCI DSS v4.0 requirement 6.5.1, SOX section 404 IT general controls):
 
         C1 Approval recorded: a person moved the item into an approval status, or wrote a comment that states an
@@ -69,7 +69,10 @@ modules:
         C7 Emergency change follow-up: an emergency change was approved by an independent person within the allowed
         days after Done.
 
-        All controls judge one approval, the approval of record: the earliest independent approval.
+        C8 Code reviewed by someone else: a pull request linked to the work item (read from Atlassian Teamwork Graph)
+        was approved by a reviewer who is not its author. N/A when no pull request is linked or the graph gave no data.
+
+        C1 to C7 judge one approval, the approval of record: the earliest independent approval.
 
         Each control is PASS, FAIL, WARN or N/A (not applicable). A change is audit-ready only when every applicable
         control passes.
@@ -301,6 +304,12 @@ permissions:
     # Used only by the admin-checked "Create sample release" path; asApp writes touch only the work items the app just created.
     - write:jira-work
     - manage:jira-project
+    # Teamwork Graph (C8): the work item as the starting node of the curated queries.
+    - read:graph:issue:jira
+    # Teamwork Graph (C8): pull requests linked to the work item, with author and reviewers.
+    - read:graph:pull-request:external
+    # Teamwork Graph: deployments linked to the work item, shown as evidence.
+    - read:graph:deployment:external
 app:
   rovo:
     tag: cproof

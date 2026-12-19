@@ -134,7 +134,7 @@ describe('exportPack', () => {
     const { csv } = exportPack({ snapshot: snapshot(), seal: null, generatedAt: AS_OF, siteUrl: SITE });
     const lines = csv.split('\r\n');
     expect(lines[0]).toBe(
-      'Issue,Summary,Status,Assignee,Approver,Approved at (UTC),Approval source,C1,C2,C3,C4,C5,C6,C7,Verdict,Gaps,Gap evidence,Link'
+      'Issue,Summary,Status,Assignee,Approver,Approved at (UTC),Approval source,C1,C2,C3,C4,C5,C6,C7,C8,Verdict,Gaps,Gap evidence,Link'
     );
     expect(lines[1]).toMatch(/^PAY-1,Rotate HSM key \| SEPA,Done,Alice Author,Bob Approver,2026-11-05 10:00 UTC,transition,PASS,PASS,/);
     expect(lines[1]).toContain(`,AUDIT_READY,,,${SITE}/browse/PAY-1`);

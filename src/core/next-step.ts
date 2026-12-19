@@ -43,6 +43,8 @@ export function nextStep(control: ControlResult, policy: Policy): string | null 
         return `Link a test work item and complete it, or attach the test report (file name with "${policy.testKeyword}").`;
       case 'C7':
         return 'Get an independent review now, and document why the emergency follow-up came late.';
+      case 'C8':
+        return 'Ask someone other than the author to review and approve the linked pull request.';
     }
   }
   if (status === 'WARN') {

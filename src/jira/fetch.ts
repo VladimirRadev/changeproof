@@ -93,14 +93,15 @@ function versionDetails(session: FetchSession, id: string): Promise<FixVersion> 
 async function recordFromIssue(session: FetchSession, issue: RawIssue): Promise<ChangeRecord> {
   const key = issue.key ?? '';
   const versionIds = (issue.fields?.fixVersions ?? []).map((v) => String(v.id ?? '')).filter((id) => id !== '');
-  const [histories, comments, remoteLinks, statusCategories, versions] = await Promise.all([
+  const [histories, comments, remoteLinks, statusCategories, versions, codeActivity] = await Promise.all([
     readChangelog(session.api, key),
     readComments(session.api, key),
     session.api.getRemoteLinks(key),
     session.statusCategories,
-    Promise.all(versionIds.map((id) => versionDetails(session, id)))
+    Promise.all(versionIds.map((id) => versionDetails(session, id))),
+    session.api.getCodeActivity?.(String(issue.id ?? ''))
   ]);
-  return buildChangeRecord({
+  const record = buildChangeRecord({
     siteUrl: session.siteUrl,
     issue,
     histories,
@@ -109,6 +110,7 @@ async function recordFromIssue(session: FetchSession, issue: RawIssue): Promise<
     versions: new Map(versions.map((v) => [v.id, v])),
     statusCategories
   });
+  return codeActivity ? { ...record, codeActivity } : record;
 }
 
 /** Builds the ChangeRecord of one work item. */

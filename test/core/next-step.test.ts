@@ -18,8 +18,8 @@ describe('nextStep', () => {
       expect(step(id, 'FAIL')).toMatch(/\.$/);
       expect(step(id, 'PASS')).toBeNull();
       expect(step(id, 'NA')).toBeNull();
-      // C4 never warns; every other WARN needs a human check and says which.
-      if (id === 'C4') expect(step(id, 'WARN')).toBeNull();
+      // C4 and C8 never warn; every other WARN needs a human check and says which.
+      if (id === 'C4' || id === 'C8') expect(step(id, 'WARN')).toBeNull();
       else expect(step(id, 'WARN')).toMatch(/\.$/);
     }
   });

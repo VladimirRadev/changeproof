@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { Button, Inline, Link, List, ListItem, Lozenge, Stack, Text } from '@forge/react';
-import type { ChangeEvaluation, ControlResult, ControlStatus } from '../../core/types';
+import type { ChangeEvaluation, CodeActivity, ControlResult, ControlStatus } from '../../core/types';
 
 export type LozengeAppearance = 'success' | 'removed' | 'moved' | 'default';
 
@@ -128,3 +128,50 @@ export function gapSentence(failed: number, warned: number): string {
   if (warned > 0) parts.push(`${warned} ${failed > 0 ? (warned === 1 ? 'warns' : 'warn') : warned === 1 ? 'control warns' : 'controls warn'}`);
   return parts.join(', ');
 }
+
+const reviewersText = (reviewers: { name: string; approvalStatus: string }[]): string =>
+  reviewers.length === 0 ? 'no reviewers' : `reviewers: ${reviewers.map((r) => `${r.name} (${r.approvalStatus})`).join(', ')}`;
+
+/** "Code and deployments (Teamwork Graph)": what the graph links to the work item, or why it has no data. */
+export const CodeActivitySection = ({ code, timeZone }: { code: CodeActivity | undefined; timeZone: string | undefined }) => {
+  let body: React.ReactNode;
+  if (!code) body = 'Not read: Teamwork Graph needs a signed-in user.';
+  else if (!code.ok) body = `No data: ${code.reason}`;
+  else if (code.pullRequests.length + code.deployments.length === 0)
+    body = 'No pull requests or deployments are linked to this work item (or the graph scopes are not granted).';
+  return (
+    <Stack space="space.050">
+      <Text weight="bold">Code and deployments (Teamwork Graph)</Text>
+      {body !== undefined || !code?.ok ? (
+        <Text size="small" color="color.text.subtle">
+          {body}
+        </Text>
+      ) : (
+        <List type="unordered">
+          {code.pullRequests.map((pr) => (
+            <ListItem key={`pr-${pr.number}-${pr.url ?? ''}`}>
+              <Text size="small">
+                {pr.url ? (
+                  <Link href={pr.url} openNewTab>
+                    {`Pull request ${pr.number}`}
+                  </Link>
+                ) : (
+                  `Pull request ${pr.number}`
+                )}{' '}
+                {pr.title} · {pr.status} · by {pr.author?.name ?? 'an unknown author'} · {reviewersText(pr.reviewers)}
+              </Text>
+            </ListItem>
+          ))}
+          {code.deployments.map((d, index) => (
+            <ListItem key={`dep-${index}`}>
+              <Text size="small">
+                Deployment to {d.environment || 'an unnamed environment'} ({d.environmentType}) · {d.state}
+                {d.at ? ` · ${formatLocal(d.at, timeZone)}` : ''}
+              </Text>
+            </ListItem>
+          ))}
+        </List>
+      )}
+    </Stack>
+  );
+};

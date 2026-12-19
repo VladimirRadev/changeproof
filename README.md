@@ -92,7 +92,7 @@ Done), approving by comment. You need one other person on the site to assign wor
 - **IT auditors and compliance officers** who need per-change evidence for ICT change management.
 - **Engineering managers and release managers** who want to know before a release ships whether it will pass an audit.
 
-## The seven controls
+## The eight controls
 
 Each control returns **Pass**, **Fail**, **Warn** (a person should look) or **N/A** with an evidence sentence. A change
 is audit-ready only when every applicable control passes. All names, statuses, labels and limits are configurable
@@ -116,6 +116,7 @@ item before its first move to Done; added later, C3 judges the change normally a
 | C5 | Risk assessment linked | A web link or description link to a Confluence page of the same site (`https://<your-site>.atlassian.net/wiki/...`, optionally only in one risk space), or a linked work item of type Risk. Links to any other host, and Confluence pages that only mention the work item, do not count. Items labelled `standard-change` are pre-assessed (N/A). |
 | C6 | Test evidence | A Done linked work item whose link type, relation or type starts with "test", the label `tested`, or an attachment named like a test report. |
 | C7 | Emergency change follow-up | Items labelled `emergency-change` may ship first, but a person must approve them within 3 days after the first move to Done. |
+| C8 | Code reviewed by someone else | Read from Atlassian Teamwork Graph (Preview API), as the viewing user: a pull request linked to the work item (for example through GitHub for Atlassian) has a reviewer with approval status APPROVED whose identity differs from the pull request author. Linked pull requests without such an approval fail. No linked pull request, or no graph data (an API error, or an empty answer, which is also what a scope that is not granted gives), is N/A with the reason. The linked deployments (environment, type, state, time) are listed with it. |
 
 ### Which requirements these controls support
 
@@ -138,7 +139,7 @@ paraphrased above, not quoted.
 
 | Where | What |
 |---|---|
-| **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown on every work item of a project where ChangeProof is enabled. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", with a **next step** under each failing control (built from the project's own status names and approval phrases), that expands to all seven controls. In a project where it is not enabled, nothing is evaluated: project administrators get an **Enable ChangeProof for this project** button, everyone else a note on who can enable it. |
+| **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown on every work item of a project where ChangeProof is enabled. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", with a **next step** under each failing control (built from the project's own status names and approval phrases), that expands to all eight controls and a **Code and deployments (Teamwork Graph)** section with the linked pull requests (number, title, status, author, reviewers with approval status) and deployments. In a project where it is not enabled, nothing is evaluated: project administrators get an **Enable ChangeProof for this project** button, everyone else a note on who can enable it. |
 | **Work item panel "ChangeProof"** (`jira:issuePanel`) | The full control list with evidence, findings and links. Add it to a work item from the app actions button under the work item title. |
 | **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close, each with its next step. **Seal evidence pack** (project and Jira administrators only), **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals; everyone who can browse the project can view, check drift and export. |
 | **Space settings (project settings) → Apps → ChangeProof** (`jira:projectSettingsPage`) | The switch **Enable ChangeProof for this project** (off by default), the button **Create sample release** (see Try it), and every policy rule with help text and validation. Project administrators and Jira administrators can change them and create the sample; everyone else sees the rules read-only. The release page shows a banner with an **Enable ChangeProof** button for administrators while the switch is off. |
@@ -185,7 +186,7 @@ Custom agents in Rovo Studio and third-party MCP clients (Claude Code, VS Code, 
 | Tool | Inputs | What it answers |
 |---|---|---|
 | `get-change-evidence` | `issueKey` | Is this work item audit-ready? Who approved it, when, and which controls fail or warn. |
-| `explain-control` | `issueKey`, `control` | One control (C1 to C7, or a name such as "segregation of duties") of one work item, passing or not, with its evidence. |
+| `explain-control` | `issueKey`, `control` | One control (C1 to C8, or a name such as "segregation of duties") of one work item, passing or not, with its evidence. |
 | `get-release-evidence` | `projectKey`, `version` | Audit-ready count and %, segregation-of-duties violations, edits after approval, every work item with its gaps. |
 | `list-control-gaps` | `projectKey`, `version`, `control`? | Every failing or warning control in a release, or only those of one control. |
 | `get-sealed-pack` | `projectKey`, `version`, `sealId`? | The latest (or a named) sealed pack: who sealed it and when, its SHA-256, whether the stored pack still matches it, and the drift since sealing. |
@@ -276,6 +277,11 @@ assessment, an approval after release, and an emergency change without follow-up
   - `write:jira-work`: only for **Create sample release**: create the sample work items, then comment on, move, assign
     and edit them.
   - `manage:jira-project`: only for **Create sample release**: create the sample version.
+  - `read:graph:issue:jira`, `read:graph:pull-request:external`, `read:graph:deployment:external`: Teamwork Graph
+    queries `jiraWorkItemLinkedExternalPullRequests` and `jiraWorkItemLinkedExternalDeployments` for C8, called with
+    `asUser().requestTeamworkGraph`, so the graph returns only what the viewer may see. Installing an app with Teamwork
+    Graph scopes needs an organization administrator, who can also switch each graph scope off later in Atlassian
+    Administration; C8 is then N/A.
 - **What is stored:** the project policy, and for each seal the evaluated evidence of that release (work item keys and
   summaries, names and account ids of assignees and approvers, evidence sentences). The app offers no way to edit or
   delete a seal.
@@ -288,7 +294,7 @@ flowchart LR
     H[(Work item history:<br/>status changes, comments,<br/>links, attachments, versions)]
   end
   subgraph Forge["ChangeProof on Forge (Runs on Atlassian)"]
-    A[Jira adapter<br/>src/jira] --> E[Pure engine<br/>src/core: 7 controls,<br/>next steps, packs, drift]
+    A[Jira adapter<br/>src/jira] --> E[Pure engine<br/>src/core: 8 controls,<br/>next steps, packs, drift]
     E --> S[(Forge storage:<br/>policies, sealed packs)]
   end
   H -- "read as the user" --> A
@@ -302,7 +308,7 @@ flowchart LR
 - `src/jira`: the Jira REST adapter (paged changelog and comments, JQL search by fix version with bounded concurrency).
 - `src/storage`, `src/service`, `src/resolvers`, `src/actions`: Forge storage, release use cases, UI resolvers, Rovo actions.
 - `src/frontend`: UI Kit pages.
-- Tests: `npx vitest run` (418 tests, run on every push by GitHub Actions); `src/core` and `src/jira` are covered to
+- Tests: `npx vitest run` (431 tests, run on every push by GitHub Actions); `src/core` and `src/jira` are covered to
   100 % of lines.
 
 ## License

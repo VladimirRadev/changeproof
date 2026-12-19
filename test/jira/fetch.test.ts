@@ -67,6 +67,15 @@ describe('fetchChangeRecord', () => {
     expect(calls).toContain('statuses');
   });
 
+  it('adds the Teamwork Graph code activity of the work item id when the client can read it', async () => {
+    const code = { ok: true as const, pullRequests: [], deployments: [] };
+    const asked: string[] = [];
+    const { api } = recordedJira({ getCodeActivity: async (id) => (asked.push(id), code) });
+    const record = await fetchChangeRecord(api, 'CPT-1', { siteUrl: FIXTURE_SITE });
+    expect(record).toEqual({ ...fixtureRecord('CPT-1'), codeActivity: code });
+    expect(asked).toEqual([fixtureRecord('CPT-1').id]);
+  });
+
   it('pages through comments until the total is reached', async () => {
     const page = (startAt: number, ids: string[]): RawCommentPage => ({
       startAt,
