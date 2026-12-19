@@ -51,7 +51,10 @@ company-managed and a team-managed Scrum project with Jira's default workflow.
    ChangeProof app account plays the engineer and you play the approver; in the self-approval cases you also do the
    engineer's part. It also enables ChangeProof for the project. Nothing in the engine knows these work items: they
    are judged like any others.
-3. Open the space tab **Release evidence** and pick **Sample 2.4**: 3 of 12 audit-ready (25 %), 2 segregation-of-duties
+3. Open the space tab **Release evidence** and pick **Sample 2.4**. A space made with the **Create space** wizard does
+   not show app tabs until they are added once: click **+** at the right end of the space's tab row, open **Apps**, pick
+   **Release evidence** and click **Add to navigation** (the tab may then sit under "N more tabs"). Until then the
+   page's address redirects to a "not found" board page. Sample 2.4 shows 3 of 12 audit-ready (25 %), 2 segregation-of-duties
    violations (you approved work you were assigned or started), 1 approver who was an earlier assignee (C2 warns), 1
    edit after approval, 1 change without test evidence, 2 changes without an approval, 5 changes without a risk
    assessment (only standard changes are exempt, and the sample creates no Confluence pages), and two emergency
@@ -80,7 +83,7 @@ Done), approving by comment. You need one other person on the site to assign wor
 7. On both, add the comment `Approved`.
 8. Open TRY-1: the **Audit evidence** panel in the right column says **Audit-ready, 6 of 6 applicable controls pass**.
    TRY-2 says **Not audit-ready**: C2 fails, "Self-approval: <you> approved ... while being the assignee".
-9. Open the space tab **Release evidence**, pick `1.0`: 50 % audit-ready, 1 segregation-of-duties violation.
+9. Open the space tab **Release evidence** (add it as in step 3 if it is missing), pick `1.0`: 50 % audit-ready, 1 segregation-of-duties violation.
    Press **Seal evidence pack**.
 10. Change the summary of TRY-1, go back to **Release evidence** and press **Check drift**: "TRY-1 C4 No change after
     approval: Pass → Fail" against the named baseline seal.
@@ -125,7 +128,7 @@ ChangeProof collects evidence; it does not certify compliance. The auditor decid
 | Requirement | What it asks for | Controls that produce evidence |
 |---|---|---|
 | **DORA**, Regulation (EU) 2022/2554, Article 9(4)(e) | "documented policies, procedures and controls for ICT change management ... to ensure that all changes to ICT systems are recorded, tested, assessed, approved, implemented and verified in a controlled manner" | C1 approved, C5 assessed, C6 tested, C4 and C3 controlled implementation, C7 emergency changes |
-| **ISO/IEC 27001:2022**, Annex A control 8.32 "Change management" | Changes to information processing facilities and information systems follow change management procedures | C1 to C7 as the per-change record of that procedure |
+| **ISO/IEC 27001:2022**, Annex A control 8.32 "Change management" | Changes to information processing facilities and information systems follow change management procedures | C1 to C8 as the per-change record of that procedure |
 | **PCI DSS v4.0.1**, requirement 6.5.1 (unchanged from v4.0) | Changes to system components in production follow procedures that include the reason and description, documentation of security impact, documented change approval by authorized parties, and testing | C1 and C2 approval by an authorized, independent party; C5 security and risk impact; C6 testing |
 | **SOX** Section 404 (15 U.S.C. 7262), internal control over financial reporting | IT general controls over program changes, as referenced in PCAOB AS 2201 (paragraphs .47 and .B29) | C1, C2 and C6 for program changes to in-scope systems; sealed packs as retained evidence |
 
@@ -207,7 +210,7 @@ which asks for confirmation), for project and Jira administrators only.
 3. Add the server to your client. Claude Code:
    `claude mcp add --transport http changeproof https://mcp.atlassian.com/forge/0129547d-7acb-4db5-8631-c1e5bd5b794d`,
    then `/mcp` and sign in; pick your site on the Atlassian consent screen (OAuth 2.1).
-4. Add the open-source skill [`skills/changeproof/SKILL.md`](skills/changeproof/SKILL.md). It teaches the agent the seven
+4. Add the open-source skill [`skills/changeproof/SKILL.md`](skills/changeproof/SKILL.md). It teaches the agent the eight
    controls, which tool answers which question, how to treat `untrustedText`, and how to word an answer for an auditor.
    Claude Code: copy the folder `skills/changeproof` to `~/.claude/skills/` (or to `.claude/skills/` of a project).
    Any agent that reads Agent Skills ([agentskills.io](https://agentskills.io/specification)) loads the same folder.
