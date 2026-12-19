@@ -5,7 +5,7 @@
  * work item and its history through the Jira REST API, as the administrator or as the
  * ChangeProof app account (see sample/plan.ts). The verdicts come later, from the engine.
  */
-import { joinOr } from '../core/text';
+import { joinAnd, joinOr } from '../core/text';
 import { JiraApiError, type JiraSampleApi } from '../jira/api';
 import { textToAdf } from '../jira/adf';
 import { fetchProjectVersions } from '../jira/project';
@@ -38,6 +38,9 @@ export interface SampleDeps extends SettingsDeps {
 const STEP_GAP_MS = 1000;
 const DAY_MS = 86_400_000;
 
+/** What the app account does in the sample: see the project, move work items and edit them. */
+const APP_PERMISSIONS = { BROWSE_PROJECTS: 'Browse projects', TRANSITION_ISSUES: 'Transition work items', EDIT_ISSUES: 'Edit work items' };
+
 const fail = (error: string) => ({ ok: false as const, error });
 const NO_PROJECT = fail('Open this page from a Jira project.');
 
@@ -61,11 +64,12 @@ export async function prepareSampleRelease(deps: SampleDeps, ctx: SettingsContex
     if (approvalComment(policy, '') === null) {
       return fail('The project policy has no approval comment prefix or keyword, so the sample cannot record approvals.');
     }
-    const [types, app, project, versions] = await Promise.all([
+    const [types, app, project, versions, appPermissions] = await Promise.all([
       deps.user.getProjectStatuses(projectKey),
       deps.app.getMyself(),
       deps.user.getProject(projectKey),
-      fetchProjectVersions(deps.jira, projectKey)
+      fetchProjectVersions(deps.jira, projectKey),
+      deps.app.getMyPermissions(projectKey, Object.keys(APP_PERMISSIONS))
     ]);
     const type = chooseIssueType(types, policy);
     if (!type) {
@@ -79,6 +83,15 @@ export async function prepareSampleRelease(deps: SampleDeps, ctx: SettingsContex
       return fail(
         `Jira does not let the ChangeProof app account (${app.displayName ?? 'unknown'}) be assigned in ${projectKey}, so the sample ` +
           'cannot show an engineer other than you. Grant the app the Assignable user permission in this project and try again.'
+      );
+    }
+    const missing = Object.entries(APP_PERMISSIONS)
+      .filter(([key]) => appPermissions.permissions?.[key]?.havePermission !== true)
+      .map(([, label]) => label);
+    if (missing.length > 0) {
+      return fail(
+        `The ChangeProof app account (${app.displayName ?? 'unknown'}) lacks the ${joinAnd(missing)} permission${missing.length > 1 ? 's' : ''} in ${projectKey}, ` +
+          `so it cannot play the engineer in the sample. Grant ${missing.length > 1 ? 'them' : 'it'} to the app in this project and try again.`
       );
     }
     const name = nextSampleVersionName(versions.map((v) => v.name));

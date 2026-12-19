@@ -73,6 +73,8 @@ export interface JiraSampleApi {
   getProjectStatuses(projectKey: string): Promise<RawIssueTypeStatuses[]>;
   /** `GET /rest/api/3/user/assignable/search?project&accountId`: true when Jira lists the account. */
   isAssignable(projectKey: string, accountId: string): Promise<boolean>;
+  /** `GET /rest/api/3/mypermissions?projectKey&permissions` */
+  getMyPermissions(projectKey: string, permissions: readonly string[]): Promise<RawMyPermissions>;
   /** `POST /rest/api/3/version` */
   createVersion(version: { projectId: number; name: string; releaseDate: string; description: string }): Promise<RawVersion>;
   /** `POST /rest/api/3/issue`, returns the new key. */

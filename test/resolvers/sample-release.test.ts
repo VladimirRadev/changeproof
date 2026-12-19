@@ -24,6 +24,7 @@ function fakeWriter(as: 'user' | 'app', log: string[], overrides: Partial<JiraSa
     getProject: async () => ({ id: '10000' }),
     getProjectStatuses: async () => [{ id: '10001', name: 'Task', subtask: false, statuses: flow }],
     isAssignable: async () => true,
+    getMyPermissions: async (_key, permissions) => ({ permissions: Object.fromEntries(permissions.map((p) => [p, { havePermission: true }])) }),
     async createVersion(version) {
       log.push(`${as} version ${version.name} ${version.releaseDate} project ${version.projectId}`);
       return { id: '10100', name: version.name };
@@ -104,6 +105,24 @@ describe('prepareSampleRelease', () => {
       'No work item type of CPS has a status named "In Progress" and a done status, and the sample moves work through both. Add the name of your in-progress status to Implementation statuses below, or use a project with Jira\'s default workflow.'
     );
     expect(noFlow.log).toEqual([]);
+  });
+  it('stops before writing when the app account lacks a permission the sample needs', async () => {
+    const asked: string[] = [];
+    const { deps, log } = setup({
+      app: {
+        getMyPermissions: async (key, permissions) => {
+          asked.push(`${key} ${permissions.join(',')}`);
+          return { permissions: { BROWSE_PROJECTS: { havePermission: true }, TRANSITION_ISSUES: { havePermission: false } } };
+        }
+      }
+    });
+    const result = await prepareSampleRelease(deps, ctx);
+    expect(asked).toEqual(['CPS BROWSE_PROJECTS,TRANSITION_ISSUES,EDIT_ISSUES']);
+    expect(result.ok === false && result.error).toBe(
+      'The ChangeProof app account (changeproof) lacks the Transition work items and Edit work items permissions in CPS, so it cannot ' +
+        'play the engineer in the sample. Grant them to the app in this project and try again.'
+    );
+    expect(log).toEqual([]);
   });
 });
 
