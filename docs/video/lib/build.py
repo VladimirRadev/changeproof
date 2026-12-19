@@ -322,7 +322,8 @@ def narration_plan(scene, tl, manifest, info=None):
             t = max(t, float(at))
         elif at and info and info.get('mapping'):
             t = max(t, caption_time(at, scene, info))
-        out.append({'start': t, 'dur': it['dur'], 'lead': it.get('lead', 0.0), 'file': it['file'], 'text': c['text']})
+        out.append({'start': t, 'dur': it['dur'], 'lead': it.get('lead', 0.0), 'onset': it.get('onset', 0.0),
+                    'file': it['file'], 'text': c['text']})
         t += it['dur'] + gap
     return out, (out[-1]['start'] + out[-1]['dur']) if out else 0.0
 
@@ -388,7 +389,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for scene, start, plan in zip(timeline['scenes'], starts, plans):
         theme = scene_theme(scene)
         for k, c in enumerate(plan):
-            a = start + c['start'] - 0.05
+            a = start + c['start'] + c['onset'] - 0.05  # 50 ms before the voice, not before the WAV's leading silence
             b = start + c['start'] + c['dur'] + 0.35
             if k + 1 < len(plan):
                 b = min(b, start + plan[k + 1]['start'] - 0.06)
