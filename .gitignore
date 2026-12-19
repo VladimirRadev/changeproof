@@ -16,3 +16,4 @@ Thumbs.db
 # Secrets never belong in the repository
 .env
 .env.*
+__pycache__/
