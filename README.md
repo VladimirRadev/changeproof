@@ -302,7 +302,7 @@ flowchart LR
 - `src/jira`: the Jira REST adapter (paged changelog and comments, JQL search by fix version with bounded concurrency).
 - `src/storage`, `src/service`, `src/resolvers`, `src/actions`: Forge storage, release use cases, UI resolvers, Rovo actions.
 - `src/frontend`: UI Kit pages.
-- Tests: `npx vitest run` (399 tests, run on every push by GitHub Actions); `src/core` and `src/jira` are covered to
+- Tests: `npx vitest run` (418 tests, run on every push by GitHub Actions); `src/core` and `src/jira` are covered to
   100 % of lines.
 
 ## License
