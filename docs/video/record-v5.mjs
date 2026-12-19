@@ -3,15 +3,15 @@
 // Based on record-v2.mjs. Records one live take of the ChangeProof demo into capture/<take>/
 // (frames.json + frames/*.jpg + markers.json), for lib/build.py.
 //
-//   node record.mjs <take>        takes: issue release fix seal drift export rovo
-//   node record.mjs <take> --dry  run the clicks without recording
+//   node record-v5.mjs <take>        takes: cps-hook cps-release cps-issue cps-c8 cps-seal cps-export cps-create
+//   node record-v5.mjs <take> --dry  run the clicks without recording
 //
 // One TAB in the debugging Chrome (127.0.0.1:9333), never a new window, never Page.bringToFront; the tab is closed at
 // the end. Layout viewport 1600x900 CSS at device scale 1.5 (frames 2400x1350): full-frame scenes are downscaled to
 // the 1600x900 box, `crop` scenes stay sharp. Fake cursor + real CDP mouse events (lib/recorder.mjs User).
 // Selectors work by visible text or aria-label (UI Kit renders natively into the Jira DOM, no iframes).
-// Takes change demo data in this order: fix adds the PAY-10 web link, seal adds a 2.4 seal, drift removes the link
-// again (original state), rovo adds one more 2.4 seal through the agent.
+// Only two takes change demo data: cps-seal adds a seal of Sample 2.4 in KEY, cps-create adds the sample release to
+// the empty CREATE_KEY space. The others only read.
 import { connect, closeTab, sleep, setViewport, openTab } from './lib/cdp.mjs'
 import { Recorder, User } from './lib/recorder.mjs'
 import { dirname, join } from 'node:path'

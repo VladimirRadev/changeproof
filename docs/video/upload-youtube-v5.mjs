@@ -1,14 +1,15 @@
-// Copied from bittensor-2026-submission/video (12 Dec). Uploads the ChangeProof v3 demo to YouTube Studio on the channel "Vladimir Radev" (vladimiradev@gmail.com = authuser 1) in a
+// Copied from bittensor-2026-submission/video (12 Dec). Uploads the ChangeProof v5 demo to YouTube Studio on the channel "Vladimir Radev" (UCdhssvHz_a4jVREozTydRxw) in a
 // BACKGROUND tab of the debugging Chrome. Aborts unless Studio shows that exact channel. Public, not made for kids.
-//   node upload-youtube.mjs <mp4> [thumbnail.jpg]
-//   DRAFT="<draft title>" node upload-youtube.mjs     finish an earlier upload that stayed a draft (no new upload)
+//   node upload-youtube-v5.mjs <mp4> [thumbnail.jpg]
+//   DRAFT="<draft title>" node upload-youtube-v5.mjs     finish an earlier upload that stayed a draft (no new upload)
 import { readFile } from 'node:fs/promises'
 import { newPage, closeTab, sleep } from './lib/cdp.mjs'
 
 const CHANNEL = 'UCdhssvHz_a4jVREozTydRxw', NAME = 'Vladimir Radev'
 const [file, thumb] = process.argv.slice(2)
 const title = 'ChangeProof: which changes would fail the audit? Jira release evidence | Codegeist 2026'
-const description = (await readFile(new URL('./youtube-description-v5.txt', import.meta.url), 'utf8')).trim()
+// youtube-v5.txt holds a TITLE: block, then a DESCRIPTION: block that runs to the end of the file
+const description = (await readFile(new URL('./youtube-v5.txt', import.meta.url), 'utf8')).split(/^DESCRIPTION:$/m)[1].trim()
 const p = await newPage(`https://studio.youtube.com/channel/${CHANNEL}/videos/upload?${process.env.DRAFT ? '' : 'd=ud&'}authuser=1`)
 const until = async (src, ms = 60000) => { for (let t = 0; t < ms; t += 500) { const v = await p.evaluate(src); if (v) return v; await sleep(500) } throw new Error('timeout: ' + src.slice(0, 120)) }
 const click = (sel) => p.evaluate(`return (() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true })()`)

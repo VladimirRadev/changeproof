@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the ChangeProof demo MP4 from timeline.json: one intermediate clip per scene, then crossfades,
-burned-in ASS captions, the narration track (audio/manifest.json from lib/narrate.py; NARRATION=0 = silent,
-captions only, same timing), faststart. Called by assemble.sh. Copied from the Scam Shield pipeline and adapted.
+burned-in ASS captions, the narration track (audio/manifest.json from lib/narrate_v5.py; NARRATION=0 = silent,
+captions only, same timing), faststart. Run directly with V=-v5 (see docs/video/README.md). Copied from the Scam Shield pipeline and adapted.
 
 Footage folders hold frames.json ([{file, timestamp}], timestamp in seconds, any epoch) and the JPEG
 frames it names; markers.json ({"markers": {name: seconds since the first frame}}) is optional.
@@ -311,7 +311,7 @@ def narration_plan(scene, tl, manifest, info=None):
     chunks = scene.get('narration', [])
     items = (manifest or {}).get('scenes', {}).get(scene['id'], [])
     if chunks and len(items) != len(chunks):
-        raise SystemExit(f'{scene["id"]}: narration changed, run python3 -I lib/narrate.py (assemble.sh does)')
+        raise SystemExit(f'{scene["id"]}: narration changed, run lib/narrate_v5.py first')
     t = scene.get('voice_at', tl.get('voice_at', 0.6))
     gap = tl.get('chunk_gap', 0.32)
     out = []

@@ -1,5 +1,11 @@
 # Demo video v5 sources
 
+This folder is a reference copy of the v5 video pipeline: the scene timeline, the narration plan, and the
+record, build and upload scripts. It does not run on its own. The recorder helpers (`lib/cdp.mjs`,
+`lib/recorder.mjs`), most card assets (`cards/gallery.json`, the other card HTML files, `cards.css`, `steps.js`,
+`changeproof.svg`, `gallery-src/`), the fonts, the text-to-speech helper and the voice recordings are kept outside
+the repository.
+
 Sources of the ChangeProof demo video (v5, 3:58, https://youtu.be/tvYI_-9QG7Q): the scene timeline,
 the narration script, the capture and card renderers and the build. Recordings, audio and rendered video are
 binaries and stay outside the repository.
