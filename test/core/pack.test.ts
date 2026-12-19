@@ -67,6 +67,12 @@ describe('fingerprintPack', () => {
     expect(a).toBe(b);
   });
 
+  it('does not depend on Teamwork Graph data, which differs per viewer and per moment', () => {
+    const pullRequests = [{ number: '#1', title: 't', status: 'OPEN', url: null, author: { id: 'a', name: 'A' }, reviewers: [] }];
+    const codeActivity = { ok: true as const, pullRequests, deployments: [] };
+    expect(fingerprintPack(pack([{ ...auditReadyRecord(), codeActivity }]))).toBe(fingerprintPack(pack([auditReadyRecord()])));
+  });
+
   it('changes when any evidence changes', () => {
     const edited = auditReadyRecord();
     edited.history.push(edit('2026-11-07T09:00:00.000Z', alice, 'summary', 'a', 'b'));

@@ -14,7 +14,7 @@ import { CONTROL_TITLES } from '../core/evidence';
 import type { PackSummary } from '../core/pack';
 import { cap } from '../core/text';
 import { formatUtc } from '../core/time';
-import { CONTROL_IDS, type ControlId, type ControlResult } from '../core/types';
+import { type CheckId, CONTROL_IDS, type ControlResult, SUPPLEMENTARY_NOTE } from '../core/types';
 import type { JiraApi, JiraProjectApi } from '../jira/api';
 import { fetchChangeRecord } from '../jira/fetch';
 import { canAdministerProject, fetchCurrentUser, fetchSiteUrl, NOT_ADMIN_SEAL } from '../jira/project';
@@ -57,7 +57,7 @@ const MAX_COMMENT = 200;
 const untrustedSummary = (summary: string) => ({ summary: cap(summary, MAX_SUMMARY) });
 const verdictText = (ready: boolean): string => (ready ? 'Audit-ready' : 'Not audit-ready');
 const NO_ISSUE_KEY = 'Give a Jira work item key such as PAY-12.';
-const ONE_CONTROL = 'Give one control, C1 to C7 or a name such as segregation of duties.';
+const ONE_CONTROL = 'Give one control, C1 to C8 or a name such as segregation of duties.';
 const issueKeyOf = (payload: ActionPayload): string => (text(payload.issueKey) || text(payload.context?.jira?.issueKey)).toUpperCase();
 
 /** Release counts in the shape every release action returns (a release evaluation fits too). */
@@ -71,7 +71,8 @@ const summaryOf = (s: PackSummary) => ({
 });
 
 /** Control words people use, checked in this order (C1 last: many phrases mention approval). */
-const CONTROL_WORDS: readonly [ControlId, RegExp][] = [
+const CONTROL_WORDS: readonly [CheckId, RegExp][] = [
+  ['C8', /code review|pull request|\bprs?\b|merge request/],
   ['C2', /segregation|\bsod\b|independ|self|\bown\b|author|same person/],
   ['C3', /before release|after release|late approv|approved late|release date|release timing/],
   ['C4', /edit|changed after|modified|after approval|after sign/],
@@ -82,14 +83,14 @@ const CONTROL_WORDS: readonly [ControlId, RegExp][] = [
 ];
 
 /** `C2`, `2`, `segregation of duties` -> `C2`; empty or `all` -> null; anything else throws. */
-export function parseControl(value: unknown): ControlId | null {
+export function parseControl(value: unknown): CheckId | null {
   const raw = text(value).toLowerCase();
   if (raw === '' || raw === 'all' || raw === 'any') return null;
-  const id = /^c?([1-7])$/.exec(raw);
-  if (id) return `C${id[1]}` as ControlId;
+  const id = /^c?([1-8])$/.exec(raw);
+  if (id) return `C${id[1]}` as CheckId;
   const hit = CONTROL_WORDS.find(([, words]) => words.test(raw));
   if (hit) return hit[0];
-  const known = CONTROL_IDS.map((c) => `${c} ${CONTROL_TITLES[c]}`).join('; ');
+  const known = [...CONTROL_IDS, 'C8' as const].map((c) => `${c} ${CONTROL_TITLES[c]}`).join('; ');
   throw new RangeError(`Unknown control "${text(value)}". Use one of: ${known}.`);
 }
 
@@ -115,13 +116,13 @@ function releaseInputs(payload: ActionPayload): { projectKey: string; version: s
  * Evidence and findings without any text typed by Jira users (the core's redacted version);
  * the quoted text itself goes to untrustedText.quoted, each piece capped at 200 characters.
  */
-function evidenceOf(control: ControlResult) {
+function evidenceOf(control: ControlResult<CheckId>) {
   const safe = control.redacted ?? control;
   return { evidence: safe.evidence, findings: [...safe.findings] };
 }
 
 /** The user text a control's evidence quotes, as untrusted data. */
-const quotedOf = (control: ControlResult) =>
+const quotedOf = (control: ControlResult<CheckId>) =>
   control.userText?.length ? { quoted: control.userText.map((t) => cap(t, MAX_COMMENT)) } : {};
 
 function gapOf(control: ControlResult) {
@@ -132,6 +133,21 @@ function gapOf(control: ControlResult) {
     ...evidenceOf(control),
     ...(control.userText?.length ? { untrustedText: quotedOf(control) } : {}),
     links: control.links.map((l) => l.url),
+    ...(control.nextStep ? { nextStep: control.nextStep } : {})
+  };
+}
+
+/**
+ * C8 for Rovo: counts and fixed words only (no names, PR ids, titles or links typed on the code host),
+ * labelled as outside the verdict.
+ */
+function supplementaryOf(control: ControlResult<'C8'>) {
+  return {
+    control: control.id,
+    title: control.title,
+    note: SUPPLEMENTARY_NOTE,
+    status: control.status,
+    ...evidenceOf(control),
     ...(control.nextStep ? { nextStep: control.nextStep } : {})
   };
 }
@@ -170,6 +186,7 @@ export async function getChangeEvidence(deps: ActionDeps, payload: ActionPayload
       failing: evaluation.controls.filter((c) => c.status === 'FAIL' || c.status === 'WARN').map(gapOf),
       passing: evaluation.controls.filter((c) => c.status === 'PASS').map((c) => `${c.id} ${c.title}`),
       notApplicable: evaluation.controls.filter((c) => c.status === 'NA').map((c) => `${c.id} ${c.title}`),
+      supplementary: evaluation.codeReview ? [supplementaryOf(evaluation.codeReview)] : [],
       policy: source,
       checkedAt: formatUtc(evaluation.asOf)
     };
@@ -197,8 +214,10 @@ export async function getReleaseEvidence(deps: ActionDeps, payload: ActionPayloa
         verdict: verdictText(c.verdict === 'AUDIT_READY'),
         assignee: c.assignee?.displayName ?? 'Unassigned',
         approver: c.approval?.by?.displayName ?? 'none',
-        gaps: c.controls.filter((x) => x.status === 'FAIL' || x.status === 'WARN').map((x) => `${x.id} ${x.status}`)
+        gaps: c.controls.filter((x) => x.status === 'FAIL' || x.status === 'WARN').map((x) => `${x.id} ${x.status}`),
+        ...(c.codeReview ? { codeReview: c.codeReview.status } : {})
       })),
+      codeReviewNote: `codeReview is C8 ${CONTROL_TITLES.C8}, read from Teamwork Graph: ${SUPPLEMENTARY_NOTE}.`,
       hiddenFromYou: evidence.hiddenCount,
       latestSeal: latest
         ? { sealedAt: formatUtc(latest.sealedAt), sealedBy: latest.sealedBy.displayName, sha256: latest.sha256 }
@@ -216,7 +235,7 @@ export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) 
     const siteUrl = await fetchSiteUrl(deps.jira);
     const evidence = await deps.service.evaluate(inputs.projectKey, inputs.version, siteUrl);
     const gaps = evidence.release.changes.flatMap((change) =>
-      change.controls
+      [...change.controls, ...(change.codeReview ? [change.codeReview] : [])]
         .filter((c) => (c.status === 'FAIL' || c.status === 'WARN') && (control === null || c.id === control))
         .map((c) => ({
           issue: change.issueKey,
@@ -224,6 +243,7 @@ export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) 
           control: c.id,
           title: c.title,
           status: c.status,
+          ...(c.id === 'C8' ? { note: SUPPLEMENTARY_NOTE } : {}),
           ...evidenceOf(c),
           ...(c.nextStep ? { nextStep: c.nextStep } : {}),
           untrustedText: { ...untrustedSummary(change.summary), ...quotedOf(c) }
@@ -239,7 +259,7 @@ export async function listControlGaps(deps: ActionDeps, payload: ActionPayload) 
   });
 }
 
-/** One control (C1 to C7) of one work item, whatever its status, with its evidence, findings and links. */
+/** One control (C1 to C7, or the supplementary C8) of one work item, whatever its status, with its evidence. */
 export async function explainControl(deps: ActionDeps, payload: ActionPayload) {
   const issueKey = issueKeyOf(payload);
   if (!ISSUE_KEY.test(issueKey)) return { error: NO_ISSUE_KEY };
@@ -247,6 +267,11 @@ export async function explainControl(deps: ActionDeps, payload: ActionPayload) {
     const id = parseControl(payload.control);
     if (id === null) return { error: ONE_CONTROL };
     const { evaluation, source } = await evaluateIssue(deps, issueKey);
+    const header = { issue: evaluation.issueKey, url: evaluation.url, verdict: verdictText(evaluation.verdict === 'AUDIT_READY') };
+    if (id === 'C8') {
+      const code = evaluation.codeReview!;
+      return { ...header, ...supplementaryOf(code), untrustedText: untrustedSummary(evaluation.summary), policy: source, checkedAt: formatUtc(evaluation.asOf) };
+    }
     const control = evaluation.controls.find((c) => c.id === id)!;
     return {
       issue: evaluation.issueKey,

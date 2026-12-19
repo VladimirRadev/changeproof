@@ -90,17 +90,19 @@ function versionDetails(session: FetchSession, id: string): Promise<FixVersion> 
   return pending;
 }
 
-async function recordFromIssue(session: FetchSession, issue: RawIssue): Promise<ChangeRecord> {
+/** `graphAttempts`: 3 for one work item (the panel may retry a busy Teamwork Graph), 1 per item of a release. */
+async function recordFromIssue(session: FetchSession, issue: RawIssue, graphAttempts: number): Promise<ChangeRecord> {
   const key = issue.key ?? '';
   const versionIds = (issue.fields?.fixVersions ?? []).map((v) => String(v.id ?? '')).filter((id) => id !== '');
-  const [histories, comments, remoteLinks, statusCategories, versions] = await Promise.all([
+  const [histories, comments, remoteLinks, statusCategories, versions, codeActivity] = await Promise.all([
     readChangelog(session.api, key),
     readComments(session.api, key),
     session.api.getRemoteLinks(key),
     session.statusCategories,
-    Promise.all(versionIds.map((id) => versionDetails(session, id)))
+    Promise.all(versionIds.map((id) => versionDetails(session, id))),
+    session.api.getCodeActivity?.(String(issue.id ?? ''), graphAttempts)
   ]);
-  return buildChangeRecord({
+  const record = buildChangeRecord({
     siteUrl: session.siteUrl,
     issue,
     histories,
@@ -109,6 +111,7 @@ async function recordFromIssue(session: FetchSession, issue: RawIssue): Promise<
     versions: new Map(versions.map((v) => [v.id, v])),
     statusCategories
   });
+  return codeActivity ? { ...record, codeActivity } : record;
 }
 
 /** Builds the ChangeRecord of one work item. */
@@ -117,7 +120,7 @@ export async function fetchChangeRecord(api: JiraApi, key: string, options: Fetc
   // Avoid an unhandled rejection if the issue read fails before statuses are awaited.
   session.statusCategories.catch(() => undefined);
   const issue = await api.getIssue(key, ISSUE_FIELDS);
-  return recordFromIssue(session, issue);
+  return recordFromIssue(session, issue, 3);
 }
 
 export interface ReleaseSelector {
@@ -195,7 +198,7 @@ export async function fetchReleaseRecords(
     nextPageToken = result.nextPageToken;
     if (result.isLast === true || !nextPageToken) break;
   }
-  return mapLimit(issues, options.concurrency ?? 4, (issue) => recordFromIssue(session, issue));
+  return mapLimit(issues, options.concurrency ?? 4, (issue) => recordFromIssue(session, issue, 1));
 }
 
 const KEYS_PAGE_SIZE = 100;

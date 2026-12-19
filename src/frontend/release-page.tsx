@@ -36,7 +36,7 @@ import ForgeReconciler, {
   xcss
 } from '@forge/react';
 import { makeInvoke } from '@forge/bridge';
-import { CONTROL_IDS, type ChangeEvaluation, type ControlId, type ControlStatus } from '../core/types';
+import { CONTROL_IDS, type ChangeEvaluation, type ControlId, type ControlStatus, SUPPLEMENTARY_NOTE } from '../core/types';
 import type { ProjectVersion } from '../jira/project';
 import { createLatestGuard } from '../shared/latest';
 import { emptyReleaseHint, NO_VERSIONS_HINT } from '../shared/onboarding';
@@ -110,6 +110,11 @@ const Summary = ({ view }: { view: ReleaseView }) => {
       <Tile label="Segregation-of-duties violations" value={String(release.sodViolations)} detail="C2: approved by the implementer" />
       <Tile label="Edited after approval" value={String(release.editsAfterApproval)} detail="C4: summary, description or fix version" />
       <Tile label="Missing tests or risk" value={String(countFailing(release.changes, ['C5', 'C6']))} detail={`tests ${tests} · risk ${risk}`} />
+      <Tile
+        label="Code not reviewed by someone else"
+        value={String(release.changes.filter((c) => c.codeReview?.status === 'FAIL').length)}
+        detail={`C8, Teamwork Graph · ${SUPPLEMENTARY_NOTE}`}
+      />
     </Inline>
   );
 };

@@ -1,0 +1,50 @@
+{
+  "data": {
+    "prs": {
+      "edges": [
+        {
+          "node": {
+            "id": "ari:cloud:graph::pull-request/activation/31bd027b-0000-4000-8000-000000000001/b0153b74-0000-4000-8000-000000000002",
+            "displayId": "#1",
+            "title": "CPS-8 Retry merchant webhooks with exponential backoff",
+            "displayName": "CPS-8 Retry merchant webhooks with exponential backoff",
+            "status": "OPEN",
+            "url": "https://github.com/changeproof-demo/payments-gateway/pull/1",
+            "lastUpdatedAt": "2026-12-19T01:10:29.000Z",
+            "author": { "id": "ari:cloud:identity::third-party-user/e15f2b4f-0000-4000-8000-000000000003/tp:bd214f75-0000", "name": "Vladimir Radev" },
+            "reviewers": [
+              {
+                "approvalStatus": "UNAPPROVED",
+                "user": { "id": "ari:cloud:identity::third-party-user/e15f2b4f-0000-4000-8000-000000000003/tp:bd214f75-0000", "name": "Vladimir Radev" }
+              }
+            ],
+            "provider": { "name": "GitHub" }
+          }
+        }
+      ]
+    },
+    "deps": {
+      "edges": [
+        {
+          "node": {
+            "displayName": "CPS-8 Retry merchant webhooks with exponential backoff",
+            "state": "SUCCESSFUL",
+            "environment": { "displayName": "staging", "type": "STAGING" },
+            "pipeline": { "displayName": "deploy" },
+            "provider": { "name": "GitHub Actions" },
+            "lastUpdatedAt": "2026-12-19T01:10:39.000Z",
+            "deploymentSequenceNumber": null
+          }
+        },
+        {
+          "node": {
+            "state": "SUCCESSFUL",
+            "environment": { "displayName": "production", "type": "PRODUCTION" },
+            "provider": { "name": "GitHub Actions" },
+            "lastUpdatedAt": "2026-12-19T01:11:55.000Z"
+          }
+        }
+      ]
+    }
+  }
+}

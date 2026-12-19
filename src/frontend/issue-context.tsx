@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import ForgeReconciler, { Button, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { ChangeEvaluation } from '../core/types';
-import { ControlList, formatLocal, gapSentence, NextStep, NotEnabledNote, STATUS_STYLE, VerdictLozenge, verdictCounts } from './components/controls';
+import { CodeActivitySection, ControlList, formatLocal, gapSentence, NextStep, NotEnabledNote, STATUS_STYLE, VerdictLozenge, verdictCounts } from './components/controls';
 import { approvalHint } from '../shared/onboarding';
 import { useChangeEvidence } from './components/use-change-evidence';
 
@@ -45,9 +45,10 @@ const Compact = ({ evaluation, timeZone, onRefresh }: { evaluation: ChangeEvalua
         </Text>
       )}
       {expanded && <ControlList controls={evaluation.controls} />}
+      {expanded && <CodeActivitySection evaluation={evaluation} timeZone={timeZone} />}
       <Inline space="space.100" alignBlock="center">
         <Button appearance="subtle" onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Hide details' : 'Show all 7 controls'}
+          {expanded ? 'Hide details' : `Show all ${evaluation.controls.length} controls`}
         </Button>
         <Button appearance="subtle" onClick={onRefresh}>
           Refresh

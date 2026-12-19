@@ -4,7 +4,8 @@
  * escaped and `forge lint` can check the scopes of each endpoint. Every call is retried
  * on HTTP 429 and 503 (see retry.ts), except that a sample-release POST is retried on 429 only.
  */
-import api, { route, type APIResponse } from '@forge/api';
+import api, { __getRuntime, getAppContext, route, type APIResponse } from '@forge/api';
+import { readCodeActivity } from '../twg/teamwork-graph';
 import { JiraApiError, type JiraApi, type JiraProjectApi, type JiraSampleApi } from './api';
 import { withRetry } from './retry';
 import type {
@@ -45,11 +46,30 @@ const POST_RETRY_STATUSES: ReadonlySet<number> = new Set([429]);
 /** Ids only, as many per page as Jira allows for an id-only search. */
 const COUNT_PAGE_SIZE = 1000;
 
+/** The cloud id of the Jira site this invocation runs for; Teamwork Graph needs it in its query context. */
+function siteCloudId(): string | undefined {
+  try {
+    const fromInstall = getAppContext().installation?.contexts.find((c) => c.cloudId)?.cloudId;
+    return fromInstall ?? /site\/([0-9a-f-]+)$/i.exec(__getRuntime().contextAri ?? '')?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
 export function createForgeJiraApi(): JiraApi & JiraProjectApi {
   const app = api.asApp();
   const user = api.asUser();
   const jira = { requestJira: (...args: Parameters<typeof user.requestJira>) => withRetry(() => user.requestJira(...args)) };
   return {
+    // Teamwork Graph exists only on asUser(); scopes read:graph:issue:jira, read:graph:pull-request:external, read:graph:deployment:external.
+    getCodeActivity: (issueId, attempts) =>
+      readCodeActivity(
+        (query, variables, operationName, headers) =>
+          withRetry(() => user.requestTeamworkGraph(query, variables, operationName, undefined, headers)),
+        siteCloudId(),
+        issueId,
+        attempts
+      ),
     async getIssue(key, fields) {
       const response = await jira.requestJira(route`/rest/api/3/issue/${key}?fields=${fields.join(',')}`, {
         headers: JSON_HEADERS

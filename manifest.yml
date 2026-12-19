@@ -69,10 +69,15 @@ modules:
         C7 Emergency change follow-up: an emergency change was approved by an independent person within the allowed
         days after Done.
 
-        All controls judge one approval, the approval of record: the earliest independent approval.
+        C8 Code reviewed by someone else is supplementary (not in the audit-ready verdict): every pull request linked to
+        the work item (read from Atlassian Teamwork Graph) that is not declined was approved by a reviewer who is not
+        its author. N/A when no such pull request is linked or the graph gave no data. Actions return it as counts only,
+        in supplementary or codeReview. Never call a change audit-ready or not because of C8.
+
+        C1 to C7 judge one approval, the approval of record: the earliest independent approval.
 
         Each control is PASS, FAIL, WARN or N/A (not applicable). A change is audit-ready only when every applicable
-        control passes.
+        control of C1 to C7 passes.
 
 
         Which action to use:
@@ -156,7 +161,8 @@ modules:
       actionVerb: GET
       description: >
         Returns the ChangeProof audit verdict of one Jira work item: whether it is audit-ready, who approved it and
-        when, and every failing or warning control (C1 to C7) with its evidence sentence, findings and links.
+        when, and every failing or warning control (C1 to C7) with its evidence and links, plus the
+        supplementary C8 code review (not in the verdict).
       inputs:
         issueKey:
           title: Work item key
@@ -203,13 +209,13 @@ modules:
           title: Control
           type: string
           required: false
-          description: Optional control id C1 to C7 or a plain name such as segregation of duties. Empty means all controls.
+          description: Optional control id C1 to C8 or a plain name such as segregation of duties. Empty means all controls.
     - key: explain-control
       name: Explain a control
       function: explain-control-fn
       actionVerb: GET
       description: >
-        Explains one ChangeProof control (C1 to C7) for one Jira work item, whether it passes or fails: its status,
+        Explains one ChangeProof control (C1 to C7, or the supplementary C8) for one Jira work item, whether it passes or fails: its status,
         evidence sentence, findings and links, plus the work item's overall audit verdict.
       inputs:
         issueKey:
@@ -221,7 +227,7 @@ modules:
           title: Control
           type: string
           required: true
-          description: One control id C1 to C7 or a plain name such as segregation of duties, edited after approval, risk or tests.
+          description: One control id C1 to C8 or a plain name such as segregation of duties, edited after approval, risk, tests or code review.
     - key: get-sealed-pack
       name: Get sealed evidence pack
       function: get-sealed-pack-fn
@@ -301,6 +307,12 @@ permissions:
     # Used only by the admin-checked "Create sample release" path; asApp writes touch only the work items the app just created.
     - write:jira-work
     - manage:jira-project
+    # Teamwork Graph (C8): the work item as the starting node of the curated queries.
+    - read:graph:issue:jira
+    # Teamwork Graph (C8): pull requests linked to the work item, with author and reviewers.
+    - read:graph:pull-request:external
+    # Teamwork Graph: deployments linked to the work item, shown as evidence.
+    - read:graph:deployment:external
 app:
   rovo:
     tag: cproof

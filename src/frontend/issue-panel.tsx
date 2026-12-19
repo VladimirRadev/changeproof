@@ -6,7 +6,7 @@ import React from 'react';
 import ForgeReconciler, { Button, Inline, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { ChangeEvaluation } from '../core/types';
 import type { PolicySource } from '../shared/panel-contract';
-import { ControlList, formatLocal, NotEnabledNote, VerdictLozenge, verdictCounts } from './components/controls';
+import { CodeActivitySection, ControlList, formatLocal, NotEnabledNote, VerdictLozenge, verdictCounts } from './components/controls';
 import { useChangeEvidence } from './components/use-change-evidence';
 
 const Verdict = ({
@@ -35,6 +35,7 @@ const Verdict = ({
         </Button>
       </Inline>
       <ControlList controls={evaluation.controls} />
+      <CodeActivitySection evaluation={evaluation} timeZone={timeZone} />
       <Text size="small" color="color.text.subtlest">
         Checked {formatLocal(evaluation.asOf, timeZone)} with the {policySource === 'project' ? 'project' : 'default'} policy.
         Times in the evidence are UTC.

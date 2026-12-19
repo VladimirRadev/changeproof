@@ -206,7 +206,7 @@ const App = () => {
         failures.length === 0
           ? {
               kind: 'success',
-              text: `${versionName} is ready: ${total} work items${list}. Open Release evidence in the project sidebar and pick ${versionName}; each work item also shows its verdict in its Audit evidence panel.`
+              text: `${versionName} is ready: ${total} work items${list}. Open the space tab Release evidence and pick ${versionName}. If the space has no Release evidence tab yet, use + at the end of the tab row → Apps → Release evidence → Add to navigation (it may sit under "N more tabs"); each work item also shows its verdict in its Audit evidence panel.`
             }
           : {
               kind: 'warning',

@@ -96,6 +96,44 @@ export interface FixVersion {
   releaseDate: string | null;
 }
 
+/** A person as a code host reports them through Teamwork Graph (`id` is an identity ARI). */
+export interface CodePerson {
+  id: string;
+  name: string;
+}
+
+/** A pull request linked to the work item, from Teamwork Graph. */
+export interface PullRequest {
+  /** The host's display id, e.g. `#1`. */
+  number: string;
+  title: string;
+  /** OPEN, MERGED, DECLINED, DRAFT or UNKNOWN. */
+  status: string;
+  url: string | null;
+  author: CodePerson | null;
+  /** approvalStatus: APPROVED, NEEDSWORK or UNAPPROVED. */
+  reviewers: (CodePerson & { approvalStatus: string })[];
+}
+
+/** A deployment linked to the work item, from Teamwork Graph. */
+export interface Deployment {
+  /** Environment name, e.g. `production`. */
+  environment: string;
+  /** DEVELOPMENT, TESTING, STAGING, PRODUCTION or UNMAPPED. */
+  environmentType: string;
+  /** e.g. SUCCESSFUL, FAILED, IN_PROGRESS, CANCELLED, ROLLED_BACK. */
+  state: string;
+  /** Last update time, or null when the graph has none. */
+  at: string | null;
+  url: string | null;
+}
+
+/** What Teamwork Graph links to the work item, or why there is no data. */
+export type CodeActivity =
+  /** pullRequestsIncomplete: a fixed reason why the list may miss pull requests (then C8 can never pass). */
+  | { ok: true; pullRequests: PullRequest[]; deployments: Deployment[]; pullRequestsIncomplete?: string }
+  | { ok: false; reason: string };
+
 /** Everything ChangeProof needs to know about one work item. */
 export interface ChangeRecord {
   key: string;
@@ -124,11 +162,19 @@ export interface ChangeRecord {
   issueLinks: IssueLink[];
   remoteLinks: RemoteLink[];
   attachments: Attachment[];
+  /** Pull requests and deployments from Teamwork Graph; absent when the graph was not read (no signed-in user). */
+  codeActivity?: CodeActivity;
 }
 
+/** The controls of the audit-ready verdict, the sealed pack, its fingerprint, drift and export. */
 export type ControlId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7';
 
 export const CONTROL_IDS: readonly ControlId[] = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'];
+
+/** C8 (code reviewed, from Teamwork Graph) is supplementary: shown, never part of the verdict or a pack. */
+export type CheckId = ControlId | 'C8';
+
+export const SUPPLEMENTARY_NOTE = 'Supplementary (not in the audit-ready verdict)';
 
 /** `NA` = not applicable to this change. */
 export type ControlStatus = 'PASS' | 'FAIL' | 'WARN' | 'NA';
@@ -138,8 +184,8 @@ export interface EvidenceLink {
   url: string;
 }
 
-export interface ControlResult {
-  id: ControlId;
+export interface ControlResult<Id extends CheckId = ControlId> {
+  id: Id;
   title: string;
   status: ControlStatus;
   /** One human-readable sentence: who, when, why. */
@@ -188,6 +234,10 @@ export interface ChangeEvaluation {
   approval: Approval | null;
   verdict: Verdict;
   controls: ControlResult[];
+  /** The work item's Teamwork Graph data, when it was read (shown in the issue panel). */
+  code?: CodeActivity;
+  /** C8, supplementary: never part of `verdict` or `controls`, so never in a pack, its fingerprint, drift or export. */
+  codeReview?: ControlResult<'C8'>;
   /** Instant the evaluation refers to (matters for time windows such as C7). */
   asOf: string;
 }
