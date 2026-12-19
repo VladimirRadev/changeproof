@@ -48,6 +48,17 @@ describe('readCodeActivity', () => {
     expect(await readCodeActivity(async () => answer(200, empty), CLOUD, '1')).toEqual({ ok: true, pullRequests: [], deployments: [] });
   });
 
+  it('retries a "temporarily unavailable, please retry" answer up to two more times', async () => {
+    const busy = { data: { prs: null, deps: null }, errors: [{ message: 'Permission checks are temporarily unavailable. Please retry after a short delay.' }] };
+    const sleep = vi.fn(async () => {});
+    const request = vi.fn<TwgRequest>().mockResolvedValueOnce(answer(200, busy)).mockResolvedValueOnce(answer(200, body));
+    expect(await readCodeActivity(request, CLOUD, '66502', sleep)).toMatchObject({ ok: true, deployments: [{}, {}] });
+    expect(request).toHaveBeenCalledTimes(2);
+    const always = vi.fn<TwgRequest>().mockResolvedValue(answer(200, busy));
+    expect(await readCodeActivity(always, CLOUD, '66502', sleep)).toMatchObject({ ok: false });
+    expect(always).toHaveBeenCalledTimes(3);
+  });
+
   it('turns GraphQL errors, an HTTP error and a thrown call into "no data" with the reason', async () => {
     const errors = { data: { prs: null, deps: null }, errors: [{ message: 'Query context must not be null' }] };
     expect(await readCodeActivity(async () => answer(200, errors), CLOUD, '1')).toEqual({

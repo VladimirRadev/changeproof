@@ -81,8 +81,25 @@ function deployment(node: Raw): Deployment {
 
 const MAX_REASON = 200;
 
-/** The pull requests and deployments Teamwork Graph links to the work item, as the calling user may see them. */
-export async function readCodeActivity(request: TwgRequest, cloudId: string | undefined, issueId: string): Promise<CodeActivity> {
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The pull requests and deployments Teamwork Graph links to the work item, as the calling user may see them; never throws. */
+export async function readCodeActivity(
+  request: TwgRequest,
+  cloudId: string | undefined,
+  issueId: string,
+  sleep: (ms: number) => Promise<void> = wait
+): Promise<CodeActivity> {
+  // Teamwork Graph sometimes answers "Permission checks are temporarily unavailable. Please retry after a short delay."
+  let result = await readOnce(request, cloudId, issueId);
+  for (let attempt = 1; attempt < 3 && !result.ok && /temporarily unavailable/i.test(result.reason); attempt++) {
+    await sleep(400 * attempt);
+    result = await readOnce(request, cloudId, issueId);
+  }
+  return result;
+}
+
+async function readOnce(request: TwgRequest, cloudId: string | undefined, issueId: string): Promise<CodeActivity> {
   if (!cloudId || !issueId) return { ok: false, reason: 'the Jira site or work item id is unknown.' };
   try {
     const response = await request(CODE_ACTIVITY_QUERY, { id: issueAri(cloudId, issueId) }, OPERATION, {
