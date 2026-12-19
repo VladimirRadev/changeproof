@@ -7,11 +7,13 @@ import type {
   RawChangelogPage,
   RawCommentPage,
   RawIssue,
+  RawIssueTypeStatuses,
   RawMyPermissions,
   RawRemoteLink,
   RawSearchPage,
   RawServerInfo,
   RawStatus,
+  RawTransition,
   RawUser,
   RawVersion
 } from './raw-types';
@@ -55,6 +57,38 @@ export interface JiraProjectApi {
    * many work items match, whatever the viewer may see. Never returns content.
    */
   countIssuesAsApp(jql: string, nextPageToken?: string): Promise<IssueCountPage>;
+}
+
+/**
+ * The only Jira writes ChangeProof makes: the settings page's "Create sample release",
+ * which a project administrator starts. One instance acts as that administrator, one as
+ * the ChangeProof app account.
+ */
+export interface JiraSampleApi {
+  /** `GET /rest/api/3/myself` */
+  getMyself(): Promise<RawUser>;
+  /** `GET /rest/api/3/project/{key}` (the project id) */
+  getProject(projectKey: string): Promise<{ id?: string }>;
+  /** `GET /rest/api/3/project/{key}/statuses` */
+  getProjectStatuses(projectKey: string): Promise<RawIssueTypeStatuses[]>;
+  /** `GET /rest/api/3/user/assignable/search?project&accountId`: true when Jira lists the account. */
+  isAssignable(projectKey: string, accountId: string): Promise<boolean>;
+  /** `GET /rest/api/3/mypermissions?projectKey&permissions` */
+  getMyPermissions(projectKey: string, permissions: readonly string[]): Promise<RawMyPermissions>;
+  /** `POST /rest/api/3/version` */
+  createVersion(version: { projectId: number; name: string; releaseDate: string; description: string }): Promise<RawVersion>;
+  /** `POST /rest/api/3/issue`, returns the new key. */
+  createIssue(fields: Record<string, unknown>): Promise<string>;
+  /** `GET /rest/api/3/issue/{key}/transitions` */
+  getTransitions(key: string): Promise<RawTransition[]>;
+  /** `POST /rest/api/3/issue/{key}/transitions` */
+  transition(key: string, transitionId: string): Promise<void>;
+  /** `POST /rest/api/3/issue/{key}/comment` with an ADF body. */
+  addComment(key: string, body: unknown): Promise<void>;
+  /** `PUT /rest/api/3/issue/{key}/assignee` */
+  assign(key: string, accountId: string): Promise<void>;
+  /** `PUT /rest/api/3/issue/{key}` */
+  editIssue(key: string, fields: Record<string, unknown>): Promise<void>;
 }
 
 export interface IssueCountPage {

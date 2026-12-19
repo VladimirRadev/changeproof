@@ -16,6 +16,8 @@ export interface RetryOptions {
   maxWaitMs?: number;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  /** Statuses to retry, default 429 and 503. */
+  retryOn?: ReadonlySet<number>;
 }
 
 const RETRY_STATUSES = new Set([429, 503]);
@@ -37,9 +39,10 @@ export async function withRetry<R extends RetryableResponse>(send: () => Promise
   const maxWaitMs = options.maxWaitMs ?? 5000;
   const sleep = options.sleep ?? realSleep;
   const now = options.now ?? Date.now;
+  const retryOn = options.retryOn ?? RETRY_STATUSES;
   for (let attempt = 0; ; attempt++) {
     const response = await send();
-    if (!RETRY_STATUSES.has(response.status) || attempt + 1 >= attempts) return response;
+    if (!retryOn.has(response.status) || attempt + 1 >= attempts) return response;
     const wait = retryDelayMs(response.headers.get('Retry-After'), attempt, now());
     if (wait > maxWaitMs) return response;
     await sleep(wait);

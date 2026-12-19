@@ -137,3 +137,18 @@ export interface RawServerInfo {
 export interface RawMyPermissions {
   permissions?: Record<string, { havePermission?: boolean } | undefined>;
 }
+
+/** `GET /rest/api/3/issue/{key}/transitions` (one entry of `transitions`). */
+export interface RawTransition {
+  id?: string;
+  name?: string;
+  to?: RawStatus;
+}
+
+/** `GET /rest/api/3/project/{key}/statuses` (one entry per work item type). */
+export interface RawIssueTypeStatuses {
+  id?: string;
+  name?: string;
+  subtask?: boolean;
+  statuses?: RawStatus[];
+}

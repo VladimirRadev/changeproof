@@ -99,3 +99,12 @@ export function adfToText(document: unknown): AdfText {
     .trim();
   return { text, links };
 }
+
+/** Plain text as an ADF document, one paragraph per line (adfToText reads it back line by line). */
+export function textToAdf(text: string): unknown {
+  return {
+    type: 'doc',
+    version: 1,
+    content: text.split('\n').map((line) => ({ type: 'paragraph', content: [{ type: 'text', text: line }] }))
+  };
+}

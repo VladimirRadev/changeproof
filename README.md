@@ -40,6 +40,32 @@ No process change: no new workflow, no new fields. Everything runs on Atlassian.
 
 ## Try it in 3 minutes
 
+**Judges: start with the sample release.** It needs no second person and no setup. Verified on 17 Dec 2026 on a
+company-managed and a team-managed Scrum project with Jira's default workflow.
+
+1. Install ChangeProof on your site (link in the Devpost submission).
+2. Open a project (space) you administer, or create one: **Spaces → Create space → Scrum**, key `TRY`. Go to
+   **Space settings → Apps → ChangeProof** and press **Create sample release**. In about half a minute it adds the
+   version **Sample 2.4** and 12 payments work items, and gives them real Jira history through the Jira REST API:
+   assignments, moves through the workflow, approval comments and an edit after approval. In the sample, the
+   ChangeProof app account plays the engineer and you play the approver; in the self-approval cases you also do the
+   engineer's part. It also enables ChangeProof for the project. Nothing in the engine knows these work items: they
+   are judged like any others.
+3. Open the space tab **Release evidence** and pick **Sample 2.4**: 3 of 12 audit-ready (25 %), 2 segregation-of-duties
+   violations (you approved work you were assigned or started), 1 approver who was an earlier assignee (C2 warns), 1
+   edit after approval, 1 change without test evidence, 2 changes without an approval, 5 changes without a risk
+   assessment (only standard changes are exempt, and the sample creates no Confluence pages), and two emergency
+   changes: one approved after the fix (C7 passes), one still waiting for its follow-up approval (C7 warns).
+4. Open a failing work item, for example "Raise velocity-limit alerts for corporate cards": the **Audit evidence**
+   panel says **Not audit-ready**, C2 fails, "Self-approval: <you> approved ... while being the assignee", with the
+   next step.
+5. Back on **Release evidence**, press **Seal evidence pack**. Change the summary of "Rotate HSM key for SEPA Instant
+   signing" and press **Check drift**: C4 No change after approval goes from Pass to Fail against the seal.
+6. In Rovo chat, pick the agent **ChangeProof Auditor** and ask "Which changes in TRY Sample 2.4 were approved by their
+   own author?" (use your project key).
+
+### Or by hand, with your own work items
+
 Verified on 28 Nov 2026 on a Rovo demo site with a new project and Jira's default workflow (To Do, In Progress,
 Done), approving by comment. You need one other person on the site to assign work to; demo sites have several.
 
@@ -115,7 +141,7 @@ paraphrased above, not quoted.
 | **Work item, right column: "Audit evidence"** (`jira:issueContext`) | Shown on every work item of a project where ChangeProof is enabled. A compact verdict, e.g. "Not audit-ready · 1 control fails · Fail C2 Independent approver", with a **next step** under each failing control (built from the project's own status names and approval phrases), that expands to all seven controls. In a project where it is not enabled, nothing is evaluated: project administrators get an **Enable ChangeProof for this project** button, everyone else a note on who can enable it. |
 | **Work item panel "ChangeProof"** (`jira:issuePanel`) | The full control list with evidence, findings and links. Add it to a work item from the app actions button under the work item title. |
 | **Project tab "Release evidence"** (`jira:projectPage`) | Pick a version (released and unreleased). Tiles: audit-ready %, segregation-of-duties violations, edits after approval, missing tests or risk. A table with one lozenge per control, a filter by failing control, and the list of gaps to close, each with its next step. **Seal evidence pack** (project and Jira administrators only), **Check drift**, **Export** (Markdown, CSV, JSON as copyable text) and the history of seals; everyone who can browse the project can view, check drift and export. |
-| **Space settings (project settings) → Apps → ChangeProof** (`jira:projectSettingsPage`) | The switch **Enable ChangeProof for this project** (off by default) and every policy rule with help text and validation. Project administrators and Jira administrators can change them; everyone else sees them read-only. The release page shows a banner with an **Enable ChangeProof** button for administrators while the switch is off. |
+| **Space settings (project settings) → Apps → ChangeProof** (`jira:projectSettingsPage`) | The switch **Enable ChangeProof for this project** (off by default), the button **Create sample release** (see Try it), and every policy rule with help text and validation. Project administrators and Jira administrators can change them and create the sample; everyone else sees the rules read-only. The release page shows a banner with an **Enable ChangeProof** button for administrators while the switch is off. |
 | **Rovo chat → agent "ChangeProof Auditor"** (`rovo:agent`) | Questions in plain language, answered from the same evidence. |
 
 ### Sealed evidence packs
@@ -236,11 +262,20 @@ assessment, an approval after release, and an emergency change without follow-up
   sealed text, and says so). A deleted work item therefore never breaks drift or export. The release page
   also says "N work items in this version are hidden from you": the app counts the version's work items as itself
   (an id-only search, so only the number is used) and compares the count with what the viewer's own search returned.
+- **Writes to Jira only when an administrator asks.** The one place ChangeProof writes to Jira is **Create sample
+  release** on the project settings page, which only project and Jira administrators can run. It creates one version
+  and 12 work items in that project, then comments on, moves, assigns and edits only those work items, as the
+  administrator or as the ChangeProof app account (which also reads its own account id and its available transitions
+  there). The work item panels, the release page, the Rovo actions and the MCP tools only read Jira; sealing writes
+  only to the app's own Forge storage.
 - **Scopes and why:**
   - `read:jira-work`: work items, changelogs, comments, links, versions, statuses, and the permission check for the
     settings page.
   - `read:jira-user`: `GET /rest/api/3/myself`, to record the name of the person who sealed a pack or saved a policy.
   - `storage:app`: the per-project policy and the sealed evidence packs.
+  - `write:jira-work`: only for **Create sample release**: create the sample work items, then comment on, move, assign
+    and edit them.
+  - `manage:jira-project`: only for **Create sample release**: create the sample version.
 - **What is stored:** the project policy, and for each seal the evaluated evidence of that release (work item keys and
   summaries, names and account ids of assignees and approvers, evidence sentences). The app offers no way to edit or
   delete a seal.
