@@ -25,7 +25,7 @@ export interface DriftSummary {
   versionChanges: FieldDiff[];
 }
 
-const CONTROL_STATUS_PATH = /^controls\.(C\d+)\.status$/;
+const CONTROL_STATUS_PATH = /^controls\.(C[1-7])\.status$/;
 const C7_PATHS = new Set(['controls.C7.status', 'controls.C7.evidence', 'controls.C7.findings']);
 
 /** True when the only change is C7 WARN -> FAIL: the follow-up window closed while nothing else changed. */

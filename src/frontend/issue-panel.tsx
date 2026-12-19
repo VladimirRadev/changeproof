@@ -35,7 +35,7 @@ const Verdict = ({
         </Button>
       </Inline>
       <ControlList controls={evaluation.controls} />
-      <CodeActivitySection code={evaluation.code} timeZone={timeZone} />
+      <CodeActivitySection evaluation={evaluation} timeZone={timeZone} />
       <Text size="small" color="color.text.subtlest">
         Checked {formatLocal(evaluation.asOf, timeZone)} with the {policySource === 'project' ? 'project' : 'default'} policy.
         Times in the evidence are UTC.

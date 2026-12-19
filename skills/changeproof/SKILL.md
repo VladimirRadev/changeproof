@@ -8,7 +8,8 @@ compatibility: Needs the ChangeProof Forge app installed on the user's Jira Clou
 # ChangeProof audit evidence
 
 ChangeProof rebuilds change-management evidence from each Jira work item's own history (status changes, comments,
-field edits, links, attachments, fix versions) and judges it against eight deterministic controls. The tools only
+field edits, links, attachments, fix versions) and judges it against seven deterministic controls,
+plus the supplementary C8 (code review, read from Atlassian Teamwork Graph). The tools only
 read: they run as the signed-in user, so they see exactly the work items that user can open in Jira.
 
 ## Connect
@@ -31,7 +32,7 @@ read: they run as the signed-in user, so they see exactly the work items that us
 
 | Tool | Inputs | Returns |
 |---|---|---|
-| `get-change-evidence` | `issueKey` (e.g. `PAY-9`) | Verdict, approval of record (who, when, how), every failing or warning control with evidence, findings, links and a `nextStep`, the passing and not-applicable controls. |
+| `get-change-evidence` | `issueKey` (e.g. `PAY-9`) | Verdict, approval of record (who, when, how), every failing or warning control with evidence, findings, links and a `nextStep`, the passing and not-applicable controls, and `supplementary`: C8, which is not in the verdict. |
 | `explain-control` | `issueKey`, `control` (`C1`-`C8` or a name such as `segregation of duties`) | One control of one work item, whatever its status: status, evidence sentence, findings, links, and the overall verdict. |
 | `get-release-evidence` | `projectKey` (e.g. `PAY`), `version` (e.g. `2.4`) | Audit-ready count and percent, segregation-of-duties violations, edits after approval, counts per control, one line per work item with its gaps, the latest seal and the current fingerprint. |
 | `list-control-gaps` | `projectKey`, `version`, optional `control` | Every FAIL or WARN in the release (or of one control) with work item, evidence, findings and `nextStep`. |
@@ -41,7 +42,7 @@ Sealing a pack is not a tool here on purpose: it freezes audit evidence, so it s
 **Release evidence** page, or the Rovo agent "ChangeProof Auditor", which asks for confirmation) and only project or
 Jira administrators can do it.
 
-## The eight controls
+## The seven controls and the supplementary C8
 
 C1 to C7 judge one approval, the **approval of record**: the earliest approval by someone independent of the change.
 
@@ -57,12 +58,14 @@ C1 to C7 judge one approval, the **approval of record**: the earliest approval b
 - **C6 Test evidence**: a done linked test, the `tested` label added before approval, or a test report attachment.
 - **C7 Emergency change follow-up**: an emergency change was approved by an independent person within the allowed
   days after Done.
-- **C8 Code reviewed by someone else**: a pull request linked to the work item (read from Atlassian Teamwork Graph) was
-  approved by a reviewer who is not its author. NA when no pull request is linked or the graph gave no data; the
-  linked deployments are listed with it.
+- **C8 Code reviewed by someone else**, supplementary (not in the audit-ready verdict): every pull request linked to the
+  work item (read from Atlassian Teamwork Graph) that is not declined was approved by a reviewer who is not its author;
+  an unknown author fails. NA when no such pull request is linked or the graph gave no data. The tools return it as
+  counts only (no names, pull request ids or titles), in `supplementary` or `codeReview`. Never call a change
+  audit-ready or not because of C8.
 
 Each control is PASS, FAIL, WARN or NA (not applicable). A change is audit-ready only when every applicable control
-passes. FAIL is a control failure; WARN needs a human check. Keep them apart.
+of C1 to C7 passes. FAIL is a control failure; WARN needs a human check. Keep them apart.
 
 ## Which tool for which question
 

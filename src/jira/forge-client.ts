@@ -62,12 +62,13 @@ export function createForgeJiraApi(): JiraApi & JiraProjectApi {
   const jira = { requestJira: (...args: Parameters<typeof user.requestJira>) => withRetry(() => user.requestJira(...args)) };
   return {
     // Teamwork Graph exists only on asUser(); scopes read:graph:issue:jira, read:graph:pull-request:external, read:graph:deployment:external.
-    getCodeActivity: (issueId) =>
+    getCodeActivity: (issueId, attempts) =>
       readCodeActivity(
         (query, variables, operationName, headers) =>
           withRetry(() => user.requestTeamworkGraph(query, variables, operationName, undefined, headers)),
         siteCloudId(),
-        issueId
+        issueId,
+        attempts
       ),
     async getIssue(key, fields) {
       const response = await jira.requestJira(route`/rest/api/3/issue/${key}?fields=${fields.join(',')}`, {

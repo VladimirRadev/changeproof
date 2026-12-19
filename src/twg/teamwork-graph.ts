@@ -79,20 +79,25 @@ function deployment(node: Raw): Deployment {
   };
 }
 
-const MAX_REASON = 200;
+// Fixed reasons only: a raw graph error message may carry text typed on the code host.
+const TEMPORARY = 'Teamwork Graph is temporarily unavailable.';
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** The pull requests and deployments Teamwork Graph links to the work item, as the calling user may see them; never throws. */
+/**
+ * The pull requests and deployments Teamwork Graph links to the work item, as the calling user may see them;
+ * never throws. `attempts` > 1 retries the graph's "temporarily unavailable" answer (one work item only:
+ * release reads ask once per item, inside the HTTP retry of the client).
+ */
 export async function readCodeActivity(
   request: TwgRequest,
   cloudId: string | undefined,
   issueId: string,
+  attempts = 1,
   sleep: (ms: number) => Promise<void> = wait
 ): Promise<CodeActivity> {
-  // Teamwork Graph sometimes answers "Permission checks are temporarily unavailable. Please retry after a short delay."
   let result = await readOnce(request, cloudId, issueId);
-  for (let attempt = 1; attempt < 3 && !result.ok && /temporarily unavailable/i.test(result.reason); attempt++) {
+  for (let attempt = 1; attempt < attempts && !result.ok && result.reason === TEMPORARY; attempt++) {
     await sleep(400 * attempt);
     result = await readOnce(request, cloudId, issueId);
   }
@@ -100,7 +105,7 @@ export async function readCodeActivity(
 }
 
 async function readOnce(request: TwgRequest, cloudId: string | undefined, issueId: string): Promise<CodeActivity> {
-  if (!cloudId || !issueId) return { ok: false, reason: 'the Jira site or work item id is unknown.' };
+  if (!cloudId || !issueId) return { ok: false, reason: 'The Jira site or work item id is unknown.' };
   try {
     const response = await request(CODE_ACTIVITY_QUERY, { id: issueAri(cloudId, issueId) }, OPERATION, {
       'X-Query-Context': `ari:cloud:platform::site/${cloudId}`
@@ -108,14 +113,14 @@ async function readOnce(request: TwgRequest, cloudId: string | undefined, issueI
     if (!response.ok) return { ok: false, reason: `Teamwork Graph answered HTTP ${response.status}.` };
     const body = obj(await response.json());
     const errors = Array.isArray(body?.errors) ? (body.errors as unknown[]) : [];
-    if (errors.length > 0) {
-      const message = str(obj(errors[0])?.message).slice(0, MAX_REASON) || 'unknown error';
-      return { ok: false, reason: `Teamwork Graph answered with an error: ${message}` };
-    }
     const data = obj(body?.data);
+    // A partial answer keeps what arrived: only missing pull requests fail the read; missing deployments are blank.
+    if (errors.length > 0 && !obj(data?.prs)) {
+      const temporary = errors.some((e) => /temporarily unavailable/i.test(str(obj(e)?.message)));
+      return { ok: false, reason: temporary ? TEMPORARY : 'Teamwork Graph answered with an error.' };
+    }
     return { ok: true, pullRequests: nodes(data?.prs).map(pullRequest), deployments: nodes(data?.deps).map(deployment) };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, reason: `Teamwork Graph could not be read: ${message.slice(0, MAX_REASON)}` };
+  } catch {
+    return { ok: false, reason: 'Teamwork Graph could not be read.' };
   }
 }

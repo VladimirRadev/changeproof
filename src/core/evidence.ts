@@ -1,8 +1,8 @@
 /** Builders for control results and the human-readable evidence text. */
 import { formatUtc } from './time';
-import type { Approval, ChangeRecord, ControlId, ControlResult, ControlStatus, EvidenceLink, Person } from './types';
+import type { Approval, ChangeRecord, CheckId, ControlResult, ControlStatus, EvidenceLink, Person } from './types';
 
-export const CONTROL_TITLES: Readonly<Record<ControlId, string>> = Object.freeze({
+export const CONTROL_TITLES: Readonly<Record<CheckId, string>> = Object.freeze({
   C1: 'Approval recorded',
   C2: 'Independent approver',
   C3: 'Approved before release',
@@ -13,13 +13,13 @@ export const CONTROL_TITLES: Readonly<Record<ControlId, string>> = Object.freeze
   C8: 'Code reviewed by someone else'
 });
 
-export function controlResult(
-  id: ControlId,
+export function controlResult<Id extends CheckId>(
+  id: Id,
   status: ControlStatus,
   evidence: string,
   findings: string[] = [],
   links: EvidenceLink[] = []
-): ControlResult {
+): ControlResult<Id> {
   return { id, title: CONTROL_TITLES[id], status, evidence, findings, links };
 }
 

@@ -165,9 +165,15 @@ export interface ChangeRecord {
   codeActivity?: CodeActivity;
 }
 
-export type ControlId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8';
+/** The controls of the audit-ready verdict, the sealed pack, its fingerprint, drift and export. */
+export type ControlId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7';
 
-export const CONTROL_IDS: readonly ControlId[] = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'];
+export const CONTROL_IDS: readonly ControlId[] = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'];
+
+/** C8 (code reviewed, from Teamwork Graph) is supplementary: shown, never part of the verdict or a pack. */
+export type CheckId = ControlId | 'C8';
+
+export const SUPPLEMENTARY_NOTE = 'Supplementary (not in the audit-ready verdict)';
 
 /** `NA` = not applicable to this change. */
 export type ControlStatus = 'PASS' | 'FAIL' | 'WARN' | 'NA';
@@ -177,8 +183,8 @@ export interface EvidenceLink {
   url: string;
 }
 
-export interface ControlResult {
-  id: ControlId;
+export interface ControlResult<Id extends CheckId = ControlId> {
+  id: Id;
   title: string;
   status: ControlStatus;
   /** One human-readable sentence: who, when, why. */
@@ -229,6 +235,8 @@ export interface ChangeEvaluation {
   controls: ControlResult[];
   /** The work item's Teamwork Graph data, when it was read (shown in the issue panel). */
   code?: CodeActivity;
+  /** C8, supplementary: never part of `verdict` or `controls`, so never in a pack, its fingerprint, drift or export. */
+  codeReview?: ControlResult<'C8'>;
   /** Instant the evaluation refers to (matters for time windows such as C7). */
   asOf: string;
 }

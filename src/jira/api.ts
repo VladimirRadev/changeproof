@@ -43,9 +43,10 @@ export interface JiraApi {
   searchJql(request: SearchRequest): Promise<RawSearchPage>;
   /**
    * Teamwork Graph (`/graphql/twg`): pull requests and deployments linked to the work item with
-   * this numeric id. Never throws. Absent where no signed-in user can call the graph.
+   * this numeric id. Never throws. Absent where no signed-in user can call the graph. `attempts` > 1
+   * retries the graph's "temporarily unavailable" answer.
    */
-  getCodeActivity?(issueId: string): Promise<CodeActivity>;
+  getCodeActivity?(issueId: string, attempts: number): Promise<CodeActivity>;
 }
 
 /** Project-level and identity calls used by the release page, the settings page and the Rovo actions. */

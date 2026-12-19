@@ -34,17 +34,6 @@ describe('summarizeDrift', () => {
     });
   });
 
-  it('leaves a control that did not exist when the pack was sealed out of the comparison', () => {
-    const current = pack([auditReadyRecord({ key: 'PAY-1' })]);
-    const { C8: _c8, ...perControl } = current.summary.perControl;
-    const sealed = {
-      ...current,
-      summary: { ...current.summary, perControl },
-      changes: current.changes.map((c) => ({ ...c, controls: c.controls.filter((control) => control.id !== 'C8') }))
-    } as PackSnapshot;
-    expect(summarizeDrift(diffPacks(sealed, current)).identical).toBe(true);
-  });
-
   it('names added and removed changes, changed verdicts and changed control statuses', () => {
     const one = auditReadyRecord({ key: 'PAY-1' });
     const sealed = pack([one, auditReadyRecord({ key: 'PAY-2' })]);

@@ -19,7 +19,7 @@ import {
   type StatusCounts
 } from './types';
 
-/** Controls in display order C1..C8. */
+/** Controls of the verdict in display order C1..C7; C8 runs apart (supplementary). */
 const CHECKS: readonly ControlCheck[] = [
   checkApprovalRecorded,
   checkIndependentApprover,
@@ -27,8 +27,7 @@ const CHECKS: readonly ControlCheck[] = [
   checkNoChangeAfterApproval,
   checkRiskAssessment,
   checkTestEvidence,
-  checkEmergencyFollowUp,
-  checkCodeReviewed
+  checkEmergencyFollowUp
 ];
 
 export interface EvaluateOptions {
@@ -36,7 +35,7 @@ export interface EvaluateOptions {
   asOf: string;
 }
 
-/** Runs C1..C8 on one change. Audit-ready only when every applicable control passes. */
+/** Runs C1..C7 on one change (audit-ready only when every applicable one passes), and C8 apart from the verdict. */
 export function evaluateChange(record: ChangeRecord, policy: Policy, { asOf }: EvaluateOptions): ChangeEvaluation {
   const context = createContext(record, policy, asOf);
   const controls = CHECKS.map((check) => withNextStep(check(context), policy));
@@ -51,6 +50,7 @@ export function evaluateChange(record: ChangeRecord, policy: Policy, { asOf }: E
     verdict: ready ? 'AUDIT_READY' : 'NOT_READY',
     controls,
     ...(record.codeActivity ? { code: record.codeActivity } : {}),
+    codeReview: checkCodeReviewed(context),
     asOf
   };
 }

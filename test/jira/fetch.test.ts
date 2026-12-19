@@ -69,11 +69,16 @@ describe('fetchChangeRecord', () => {
 
   it('adds the Teamwork Graph code activity of the work item id when the client can read it', async () => {
     const code = { ok: true as const, pullRequests: [], deployments: [] };
-    const asked: string[] = [];
-    const { api } = recordedJira({ getCodeActivity: async (id) => (asked.push(id), code) });
+    const asked: [string, number][] = [];
+    const { api } = recordedJira({ getCodeActivity: async (id, attempts) => (asked.push([id, attempts]), code) });
     const record = await fetchChangeRecord(api, 'CPT-1', { siteUrl: FIXTURE_SITE });
     expect(record).toEqual({ ...fixtureRecord('CPT-1'), codeActivity: code });
-    expect(asked).toEqual([fixtureRecord('CPT-1').id]);
+    // One work item (the panel) may retry a busy graph; a release read of up to 100 items asks once per item.
+    expect(asked).toEqual([[fixtureRecord('CPT-1').id, 3]]);
+    asked.length = 0;
+    await fetchReleaseRecords(api, { projectKey: 'CPT', version: { id: '10000' } }, { siteUrl: FIXTURE_SITE });
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every(([, attempts]) => attempts === 1)).toBe(true);
   });
 
   it('pages through comments until the total is reached', async () => {

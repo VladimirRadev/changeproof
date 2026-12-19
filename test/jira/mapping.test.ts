@@ -57,7 +57,7 @@ describe('mapping recorded Jira responses', () => {
   it('evaluates the recorded CPT-1 as a self-approved change edited after approval', () => {
     const evaluation = evaluateChange(fixtureRecord('CPT-1'), DEFAULT_POLICY, { asOf: '2026-11-29T00:00:00.000Z' });
     const statuses = Object.fromEntries(evaluation.controls.map((c) => [c.id, c.status]));
-    expect(statuses).toEqual({ C1: 'PASS', C2: 'FAIL', C3: 'PASS', C4: 'FAIL', C5: 'PASS', C6: 'PASS', C7: 'NA', C8: 'NA' });
+    expect(statuses).toEqual({ C1: 'PASS', C2: 'FAIL', C3: 'PASS', C4: 'FAIL', C5: 'PASS', C6: 'PASS', C7: 'NA' });
     expect(evaluation.verdict).toBe('NOT_READY');
     expect(evaluation.controls[1]?.evidence).toContain('Self-approval: Vladimir Radev');
     expect(evaluation.controls[3]?.findings).toEqual(['description edited by Vladimir Radev on 2026-11-28 11:11 UTC']);
@@ -72,8 +72,7 @@ describe('mapping recorded Jira responses', () => {
       C4: 'NA',
       C5: 'FAIL',
       C6: 'FAIL',
-      C7: 'WARN',
-      C8: 'NA'
+      C7: 'WARN'
     });
     const closed = evaluateChange(fixtureRecord('CPT-2'), DEFAULT_POLICY, { asOf: '2026-12-05T00:00:00.000Z' });
     expect(closed.controls[6]?.status).toBe('FAIL');

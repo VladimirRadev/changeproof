@@ -45,7 +45,7 @@ const Compact = ({ evaluation, timeZone, onRefresh }: { evaluation: ChangeEvalua
         </Text>
       )}
       {expanded && <ControlList controls={evaluation.controls} />}
-      {expanded && <CodeActivitySection code={evaluation.code} timeZone={timeZone} />}
+      {expanded && <CodeActivitySection evaluation={evaluation} timeZone={timeZone} />}
       <Inline space="space.100" alignBlock="center">
         <Button appearance="subtle" onClick={() => setExpanded(!expanded)}>
           {expanded ? 'Hide details' : `Show all ${evaluation.controls.length} controls`}

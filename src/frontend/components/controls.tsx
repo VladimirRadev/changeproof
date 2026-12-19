@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { Box, Button, Inline, Link, List, ListItem, Lozenge, Stack, Text, xcss } from '@forge/react';
-import type { ChangeEvaluation, CodeActivity, ControlResult, ControlStatus } from '../../core/types';
+import { type ChangeEvaluation, type CheckId, type ControlResult, type ControlStatus, SUPPLEMENTARY_NOTE } from '../../core/types';
 
 export type LozengeAppearance = 'success' | 'removed' | 'moved' | 'default';
 
@@ -64,7 +64,7 @@ export const VerdictLozenge = ({ ready }: { ready: boolean }) => (
 // A title that wraps in the narrow side column must not shrink the lozenge to "F...".
 const lozengeBox = xcss({ minWidth: 'fit-content' });
 
-export const ControlRow = ({ control }: { control: ControlResult }) => (
+export const ControlRow = ({ control }: { control: ControlResult<CheckId> }) => (
   // The lozenge sits on the short title line so long evidence text can never squeeze it.
   <Stack space="space.050">
     <Inline space="space.100" alignBlock="center">
@@ -137,26 +137,27 @@ export function gapSentence(failed: number, warned: number): string {
 const reviewersText = (reviewers: { name: string; approvalStatus: string }[]): string =>
   reviewers.length === 0 ? 'no reviewers' : `reviewers: ${reviewers.map((r) => `${r.name} (${r.approvalStatus})`).join(', ')}`;
 
-/** "Code and deployments (Teamwork Graph)": what the graph links to the work item, or why it has no data. */
-export const CodeActivitySection = ({ code, timeZone }: { code: CodeActivity | undefined; timeZone: string | undefined }) => {
-  let body: React.ReactNode;
-  if (!code) body = 'Not read: Teamwork Graph needs a signed-in user.';
-  else if (!code.ok) body = `No data: ${code.reason}`;
-  else if (code.pullRequests.length + code.deployments.length === 0)
-    body = 'No pull requests or deployments are linked to this work item (or the graph scopes are not granted).';
+/**
+ * "Code and deployments (Teamwork Graph)": the supplementary C8 row, labelled as outside the verdict,
+ * then what the graph links to the work item. C8 states why there is no data when there is none.
+ */
+export const CodeActivitySection = ({ evaluation, timeZone }: { evaluation: ChangeEvaluation; timeZone: string | undefined }) => {
+  const { code, codeReview } = evaluation;
   return (
-    <Stack space="space.050">
-      <Text weight="bold">Code and deployments (Teamwork Graph)</Text>
-      {body !== undefined || !code?.ok ? (
+    <Stack space="space.100">
+      <Stack space="space.0">
+        <Text weight="bold">Code and deployments (Teamwork Graph)</Text>
         <Text size="small" color="color.text.subtle">
-          {body}
+          {SUPPLEMENTARY_NOTE}
         </Text>
-      ) : (
+      </Stack>
+      {codeReview && <ControlRow control={codeReview} />}
+      {code?.ok && code.pullRequests.length + code.deployments.length > 0 && (
         <List type="unordered">
           {code.pullRequests.map((pr) => (
             <ListItem key={`pr-${pr.number}-${pr.url ?? ''}`}>
               <Text size="small">
-                {pr.url ? (
+                {pr.url?.startsWith('https://') ? (
                   <Link href={pr.url} openNewTab>
                     {`Pull request ${pr.number}`}
                   </Link>

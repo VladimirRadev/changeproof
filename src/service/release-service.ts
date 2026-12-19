@@ -77,7 +77,7 @@ export class SealIntegrityError extends Error {
   }
 }
 
-/** Default number of work items read in parallel: each one makes 3 Jira calls at once. */
+/** Default number of work items read in parallel: each one makes 3 Jira calls and 1 Teamwork Graph call at once. */
 export const DEFAULT_CONCURRENCY = 6;
 
 export function createReleaseService(deps: ReleaseServiceDeps) {

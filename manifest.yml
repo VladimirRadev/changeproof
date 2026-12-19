@@ -47,7 +47,7 @@ modules:
         versions. It never guesses, and neither do you.
 
 
-        The eight controls, and the change-management requirements they support (DORA Article 9(4)(e), ISO/IEC
+        The seven controls, and the change-management requirements they support (DORA Article 9(4)(e), ISO/IEC
         27001:2022 Annex A control 8.32, PCI DSS v4.0 requirement 6.5.1, SOX section 404 IT general controls):
 
         C1 Approval recorded: a person moved the item into an approval status, or wrote a comment that states an
@@ -69,13 +69,15 @@ modules:
         C7 Emergency change follow-up: an emergency change was approved by an independent person within the allowed
         days after Done.
 
-        C8 Code reviewed by someone else: a pull request linked to the work item (read from Atlassian Teamwork Graph)
-        was approved by a reviewer who is not its author. N/A when no pull request is linked or the graph gave no data.
+        C8 Code reviewed by someone else is supplementary (not in the audit-ready verdict): every pull request linked to
+        the work item (read from Atlassian Teamwork Graph) that is not declined was approved by a reviewer who is not
+        its author. N/A when no such pull request is linked or the graph gave no data. Actions return it as counts only,
+        in supplementary or codeReview. Never call a change audit-ready or not because of C8.
 
         C1 to C7 judge one approval, the approval of record: the earliest independent approval.
 
         Each control is PASS, FAIL, WARN or N/A (not applicable). A change is audit-ready only when every applicable
-        control passes.
+        control of C1 to C7 passes.
 
 
         Which action to use:
@@ -159,7 +161,8 @@ modules:
       actionVerb: GET
       description: >
         Returns the ChangeProof audit verdict of one Jira work item: whether it is audit-ready, who approved it and
-        when, and every failing or warning control (C1 to C8) with its evidence sentence, findings and links.
+        when, and every failing or warning control (C1 to C7) with its evidence and links, plus the
+        supplementary C8 code review (not in the verdict).
       inputs:
         issueKey:
           title: Work item key
@@ -212,7 +215,7 @@ modules:
       function: explain-control-fn
       actionVerb: GET
       description: >
-        Explains one ChangeProof control (C1 to C8) for one Jira work item, whether it passes or fails: its status,
+        Explains one ChangeProof control (C1 to C7, or the supplementary C8) for one Jira work item, whether it passes or fails: its status,
         evidence sentence, findings and links, plus the work item's overall audit verdict.
       inputs:
         issueKey:

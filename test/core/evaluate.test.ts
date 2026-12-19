@@ -9,7 +9,7 @@ describe('evaluateChange', () => {
     const evaluation = evaluateChange(auditReadyRecord(), DEFAULT_POLICY, { asOf: AS_OF });
     expect(evaluation.verdict).toBe('AUDIT_READY');
     expect(evaluation.controls.map((c) => c.id)).toEqual([...CONTROL_IDS]);
-    expect(evaluation.controls.map((c) => c.status)).toEqual(['PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'NA', 'NA']);
+    expect(evaluation.controls.map((c) => c.status)).toEqual(['PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'PASS', 'NA']);
     expect(evaluation).toMatchObject({
       issueKey: 'PAY-1',
       summary: 'Add rate limit to card authorisation API',
@@ -19,6 +19,22 @@ describe('evaluateChange', () => {
       asOf: AS_OF
     });
     expect(evaluation.approval?.by?.displayName).toBe('Bob Approver');
+  });
+
+  it('keeps C8 (code review) supplementary: outside the controls, so a failing C8 never changes the verdict', () => {
+    const codeActivity = {
+      ok: true as const,
+      pullRequests: [{ number: '#1', title: 't', status: 'OPEN', url: null, author: { id: 'a', name: 'A' }, reviewers: [] }],
+      deployments: []
+    };
+    const evaluation = evaluateChange({ ...auditReadyRecord(), codeActivity }, DEFAULT_POLICY, { asOf: AS_OF });
+    expect(evaluation.verdict).toBe('AUDIT_READY');
+    expect(evaluation.controls.map((c) => c.id)).toEqual([...CONTROL_IDS]);
+    expect(evaluation.codeReview).toMatchObject({ id: 'C8', status: 'FAIL' });
+    expect(evaluation.code).toEqual(codeActivity);
+    const release = evaluateRelease([{ ...auditReadyRecord(), codeActivity }], DEFAULT_POLICY, { asOf: AS_OF });
+    expect(release.auditReady).toBe(1);
+    expect(Object.keys(release.perControl)).toEqual([...CONTROL_IDS]);
   });
 
   it('is not audit-ready when any applicable control fails', () => {
