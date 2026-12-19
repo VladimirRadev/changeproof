@@ -1,0 +1,413 @@
+{
+ "_comment": [
+  "v5 (19 Dec 2026): build with V=-v5 (timeline-v5.json + audio/manifest-v5.json from lib/narrate_v5.py).",
+  "Every product take re-recorded on the PRODUCTION app on changeproof-judge-1219 (record-v5.mjs cps-*); MCP footage is the v3 production terminal.",
+  "Rovo footage: v3 take from the dev site (production Rovo needs a paid site), Dev badge painted out (capture/v5-rovo-nodev).",
+  "New scene twg: C8 code review from the Teamwork Graph, supplementary, outside the verdict."
+ ],
+ "fps": 30,
+ "fade": 0.5,
+ "voice_at": 0.6,
+ "chunk_gap": 0.32,
+ "tail": 0.9,
+ "scenes": [
+  {
+   "id": "hook",
+   "type": "window",
+   "dur": "auto",
+   "voice_at": 0.4,
+   "narration": [
+    {
+     "text": "Two weeks before an audit, an engineering manager at a payments company gets one email."
+    }
+   ],
+   "placeholder": [
+    {
+     "img": "cards/png/v5-hook-prod.png",
+     "at": 0
+    }
+   ],
+   "still": true
+  },
+  {
+   "id": "problem",
+   "type": "card",
+   "theme": "light",
+   "dur": "auto",
+   "steps": [
+    {
+     "img": "cards/png/v4-problem-0.png",
+     "at": 0
+    },
+    {
+     "img": "cards/png/v4-problem-1.png",
+     "at": "#1"
+    },
+    {
+     "img": "cards/png/v4-problem-2.png",
+     "at": "#2"
+    },
+    {
+     "img": "cards/png/v4-problem-3.png",
+     "at": "#3"
+    }
+   ],
+   "narration": [
+    {
+     "text": "“For every production change in release 2.4: who approved it,"
+    },
+    {
+     "text": "was that person independent, was it tested, and was anything changed after sign-off?”"
+    },
+    {
+     "text": "Her team will now spend *weeks* taking Jira screenshots to answer it."
+    }
+   ]
+  },
+  {
+   "id": "title",
+   "type": "card",
+   "theme": "dark",
+   "dur": "auto",
+   "steps": [
+    {
+     "img": "cards/png/title.png",
+     "at": 0
+    }
+   ],
+   "zoom": 0.03,
+   "narration": [
+    {
+     "text": "I built *ChangeProof* to answer that email in one minute. It is a Forge app for Jira."
+    },
+    {
+     "text": "It rebuilds the audit evidence from the history your team already has. No new workflow. No new fields."
+    }
+   ]
+  },
+  {
+   "id": "create",
+   "type": "window",
+   "dur": "auto",
+   "default_source": "capture/cps-create-v5a",
+   "trim": [
+    [
+     "settings-0.6",
+     "click",
+     1.2
+    ],
+    [
+     "click",
+     "done",
+     3.0
+    ],
+    [
+     "done",
+     "end",
+     1.0
+    ]
+   ],
+   "narration": [
+    {
+     "text": "You can try it right now. Install the app, and press *Create sample release*."
+    },
+    {
+     "text": "ChangeProof creates real work items with real history in your own Jira site,"
+    },
+    {
+     "text": "and checks them with the same engine you see in this video."
+    }
+   ]
+  },
+  {
+   "id": "release",
+   "type": "window",
+   "dur": "auto",
+   "default_source": "capture/cps-release-v5a",
+   "trim": [
+    [
+     "tiles-1.5",
+     "end",
+     1.45
+    ]
+   ],
+   "narration": [
+    {
+     "text": "The *Release evidence* page checks a whole version."
+    },
+    {
+     "text": "In Sample 2.4, *3 of 12* changes are audit-ready."
+    },
+    {
+     "text": "Every gap is listed with its evidence, so the team knows exactly what to fix before the audit."
+    }
+   ]
+  },
+  {
+   "id": "issue",
+   "type": "window",
+   "dur": "auto",
+   "default_source": "capture/cps-issue-v5b",
+   "trim": [
+    [
+     0.3,
+     "end",
+     1.0
+    ]
+   ],
+   "narration": [
+    {
+     "text": "Every work item gets an *Audit evidence* panel. This one is not audit-ready."
+    },
+    {
+     "text": "Control *C2, independent approver*, fails."
+    },
+    {
+     "text": "The person who wrote the change also approved it, and the panel shows who, and when."
+    }
+   ]
+  },
+  {
+   "id": "controls",
+   "type": "card",
+   "theme": "light",
+   "dur": "auto",
+   "steps": [
+    {
+     "img": "cards/png/v5-controls-1.png",
+     "at": 0
+    },
+    {
+     "img": "cards/png/v5-controls-2.png",
+     "at": 1.4
+    },
+    {
+     "img": "cards/png/v5-controls-3.png",
+     "at": "#4"
+    },
+    {
+     "img": "cards/png/v5-controls-4.png",
+     "at": "#5"
+    }
+   ],
+   "narration": [
+    {
+     "text": "*Seven controls* decide the verdict on every change:"
+    },
+    {
+     "text": "approval recorded, independent approver, approved before release, no change after approval,"
+    },
+    {
+     "text": "risk assessment linked, test evidence, and emergency change follow-up."
+    },
+    {
+     "text": "They map to *DORA*, *ISO 27001*, *PCI DSS* and *SOX*."
+    },
+    {
+     "text": "Plus one *supplementary* check."
+    }
+   ]
+  },
+  {
+   "id": "seal",
+   "type": "window",
+   "dur": "auto",
+   "default_source": "capture/cps-seal-v5a",
+   "trim": [
+    [
+     2.0,
+     "sealed+2.0",
+     1.0
+    ],
+    [
+     "sealed+2.0",
+     "end",
+     1.5
+    ]
+   ],
+   "crop": [
+    330,
+    150,
+    1260,
+    709
+   ],
+   "narration": [
+    {
+     "text": "Before the release ships, the manager *seals the evidence pack*."
+    },
+    {
+     "text": "It gets a *SHA-256 fingerprint*, the name of who sealed it, and the time."
+    }
+   ]
+  },
+  {
+   "id": "export",
+   "type": "window",
+   "dur": "auto",
+   "default_source": "capture/cps-export-v5a",
+   "trim": [
+    [
+     0.5,
+     "end",
+     1.15
+    ]
+   ],
+   "narration": [
+    {
+     "text": "The auditor gets the sealed pack as a report, a spreadsheet, or fingerprinted JSON, and can check the fingerprint independently."
+    }
+   ]
+  },
+  {
+   "id": "mcp",
+   "type": "window",
+   "dur": "auto",
+   "default_source": "capture/v3-mcp-v4",
+   "trim": [
+    [
+     0,
+     13.0,
+     1.8
+    ],
+    [
+     13.0,
+     27.5,
+     1.3
+    ],
+    [
+     27.5,
+     41.8,
+     1.0
+    ]
+   ],
+   "narration": [
+    {
+     "text": "And through the *Atlassian MCP server*, the same tools work in any AI agent a team already uses."
+    },
+    {
+     "text": "Our open source *SKILL.md* tells any agent which tool answers which audit question.",
+     "at": 12.0
+    },
+    {
+     "text": "Here, Claude Code asks about a release on the production site.",
+     "at": 18.4
+    },
+    {
+     "text": "It calls *get-release-evidence* and *explain-control*, and names the self-approval."
+    }
+   ]
+  },
+  {
+   "id": "rovo",
+   "type": "window",
+   "dur": "auto",
+   "default_source": "capture/v5-rovo-nodev",
+   "trim": [
+    [
+     0.5,
+     15,
+     1.0
+    ],
+    [
+     15,
+     27.2,
+     1.7
+    ]
+   ],
+   "narration": [
+    {
+     "text": "Auditors can also just ask."
+    },
+    {
+     "text": "The *ChangeProof Auditor* agent in Rovo answers in plain language, with work item keys, names and times.",
+     "at": 7.4
+    },
+    {
+     "text": "Anything that changes data, like sealing, asks for confirmation first.",
+     "at": 15.5
+    }
+   ]
+  },
+  {
+   "id": "twg",
+   "type": "window",
+   "dur": "auto",
+   "default_source": "capture/cps-c8-v5b",
+   "crop": [
+    1680,
+    430,
+    1520,
+    855
+   ],
+   "trim": [
+    [
+     "section",
+     19.6,
+     0.8
+    ]
+   ],
+   "narration": [
+    {
+     "text": "And this year ChangeProof also reads the *Teamwork Graph*."
+    },
+    {
+     "text": "It follows each work item to its pull request and deployment."
+    },
+    {
+     "text": "Here, the author merged his own pull request without any other review, so *C8 fails*.",
+     "at": "pr"
+    },
+    {
+     "text": "C8 is *supplementary*. Only C1 to C7 decide the verdict.",
+     "at": "supp"
+    }
+   ]
+  },
+  {
+   "id": "differs",
+   "type": "card",
+   "theme": "light",
+   "dur": "auto",
+   "steps": [
+    {
+     "img": "cards/png/v4-differs-1.png",
+     "at": 0
+    },
+    {
+     "img": "cards/png/v4-differs-2.png",
+     "at": "#2"
+    }
+   ],
+   "narration": [
+    {
+     "text": "Gate-style apps check prepared scenarios or rules against the fields as they are today."
+    },
+    {
+     "text": "ChangeProof rebuilds what actually happened from the Jira changelog, including changes made before it was installed."
+    }
+   ]
+  },
+  {
+   "id": "end",
+   "type": "card",
+   "theme": "dark",
+   "dur": "auto",
+   "steps": [
+    {
+     "img": "cards/png/v4-end.png",
+     "at": 0
+    }
+   ],
+   "zoom": 0.025,
+   "tail": 1.8,
+   "narration": [
+    {
+     "text": "*ChangeProof*. Know your release will pass the audit, before it ships."
+    },
+    {
+     "text": "I'm Vladimir Radev. Thank you for watching."
+    }
+   ]
+  }
+ ]
+}

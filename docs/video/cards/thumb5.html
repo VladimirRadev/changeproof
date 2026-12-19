@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>YouTube thumbnail</title>
+<link rel="stylesheet" href="cards.css">
+<style>
+  /* 1280x720 YouTube thumbnail */
+  html, body { width: 1280px; height: 720px; }
+  body { background: radial-gradient(900px 520px at 15% 0%, #17407c 0%, var(--navy) 62%), var(--navy); color: #fff; overflow: hidden; }
+  .brand { position: absolute; left: 64px; top: 52px; display: flex; align-items: center; gap: 16px; font-weight: 800; font-size: 40px; }
+  .brand img { width: 62px; height: 62px; padding: 9px; background: #fff; border-radius: 14px; }
+  h1 { position: absolute; left: 64px; top: 168px; width: 470px; margin: 0; font-size: 64px; line-height: 1.02; font-weight: 800; letter-spacing: -0.03em; }
+  h1 em { font-style: normal; color: #ff8f73; }
+  .sub { position: absolute; left: 64px; top: 520px; font-size: 30px; font-weight: 700; color: var(--blue-light); }
+  .shot { position: absolute; left: 560px; top: 40px; width: 690px; border-radius: 16px; overflow: hidden; background: #fff;
+          box-shadow: 0 30px 80px -10px rgba(0,0,0,.65); transform: rotate(-1.5deg); }
+  .shot img { display: block; width: 100%; }
+  .badge { position: absolute; left: 64px; top: 600px; padding: 14px 24px; border-radius: 14px; background: #fff; color: var(--ink);
+           font-size: 34px; font-weight: 800; box-shadow: 0 20px 40px -10px rgba(0,0,0,.6); border: 4px solid #de350b; }
+  .badge b { color: #de350b; }
+</style></head>
+<body>
+  <div class="brand"><img src="changeproof.svg" alt="">ChangeProof</div>
+  <h1>Which changes would <em>fail the audit?</em></h1>
+  <div class="sub">Jira · Rovo · Atlassian MCP</div>
+  <div class="shot"><img src="gallery-src/release-prod-v5.png" alt=""></div>
+  <div class="badge"><b>3 of 12</b> audit-ready</div>
+  <script>window.__ready = new Promise((r) => { const i = document.querySelector('.shot img'); i.complete ? r(true) : (i.onload = () => r(true)) }).then(() => document.fonts.ready).then(() => true)</script>
+</body></html>

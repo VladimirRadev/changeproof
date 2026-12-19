@@ -1,0 +1,33 @@
+TITLE:
+ChangeProof: which changes would fail the audit? Jira release evidence | Codegeist 2026
+
+DESCRIPTION:
+ChangeProof is an Atlassian Forge app for Jira. It tells a regulated software team, before a release ships, which changes would fail an audit (DORA, ISO 27001, PCI DSS, SOX) and what to do about each one, using only the Jira history the team already has. Seven controls decide the verdict on every change, plus a supplementary code-review check (C8) that reads pull requests and deployments through the Atlassian Teamwork Graph. Sealed SHA-256 evidence packs with drift detection, a Rovo agent, and read-only tools through the Atlassian MCP server.
+
+Gate-style apps check prepared rules against the fields as they are today. ChangeProof rebuilds what actually happened from the Jira changelog, including changes made before it was installed.
+
+Install it on your Jira site (Atlassian Forge install link):
+https://developer.atlassian.com/console/install/0129547d-7acb-4db5-8631-c1e5bd5b794d?signature=AYABeBO8gdlvNN%2FPGUlp%2BKZ%2BZogAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBcLULgvCouhEq9My1pQSXfwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDG%2BjdGWeVkMu0tiCUQIBEIA7PkI0eQ9bzDT%2B9KEc8y%2FhDlDGCemvs9n84Yden0JlfPStxJVkQIrt5EtCSjWF2tJQYGmJIb19dwIYzSoAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFVu32YubeZPi0rq8U7oY3GAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMBpAlyWEcGXxIKpCNAgEQgDvfUiWi6P47g8R8DgcWUlc63oU50EQ5EAMFSANI0O%2FGSOR1pnvO%2FMUiSTV5ZsdtgNR4DPjWKa6IKu35awAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAeKTAAJ7dDaLaGobV9DL3Z8AAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAzrCrQVfnuxeyWjGZkCARCAO12GnwE%2B0%2B6n%2BEMpOnBUPyj7ZMMs%2B4Lzps1GfnK4gAIoZZNndgjcmHHR1spw%2FHOLnKtYIEHlAOBcvn0QAgAAAAAMAAAQAAAAAAAAAAAAAAAAAHRUN7IGvnqgheR4bQ2v9g7%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJ0H9%2FC6OZDlXOZ6BYi5RnEdaHXuJugaa0eMxPbqAKRBykRpZwR5eJ%2FknFhCI%2FTUou%2B9SXIzPzn0ue4Exd7nV4Hc2M%3D&product=jira
+
+After install: Space settings → Apps → ChangeProof → "Create sample release".
+
+CHAPTERS
+0:00 The audit email
+0:25 What ChangeProof is
+0:40 Try it: create a sample release
+0:59 Release evidence: 3 of 12 audit-ready
+1:13 One work item: audit evidence panel
+1:29 Seven controls decide the verdict, plus one supplementary check
+1:55 Seal and export the evidence pack
+2:18 Atlassian MCP server and SKILL.md
+2:50 Rovo agent: ChangeProof Auditor
+3:11 Teamwork Graph: C8 code reviewed by someone else
+3:35 What is different: rebuilt from the changelog
+3:48 Install it
+
+Code (MIT): https://github.com/VladimirRadev/changeproof
+Devpost: https://devpost.com/software/changeproof-dnlfya
+Built for Atlassian Codegeist 2026.
+
+Narration: Vladimir Radev, his own recorded voice (77 % of the narration); ten short sentences (45 s) come from a local clone of his voice. The Rovo scene was recorded on a development site, because Rovo is not available on the Free-plan production sites.
+Music: "Pulsar" by The Grey Room / Density & Time (YouTube Audio Library, no attribution required).
