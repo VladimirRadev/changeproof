@@ -14,9 +14,9 @@ After install: Space settings → Apps → ChangeProof → "Create sample releas
 CHAPTERS
 0:00 The audit email
 0:25 What ChangeProof is
-0:40 Try it: create a sample release
+0:41 Try it: create a sample release
 0:59 Release evidence: 3 of 12 audit-ready
-1:13 One work item: audit evidence panel
+1:14 One work item: audit evidence panel
 1:29 Seven controls decide the verdict, plus one supplementary check
 1:55 Seal and export the evidence pack
 2:18 Atlassian MCP server and SKILL.md
